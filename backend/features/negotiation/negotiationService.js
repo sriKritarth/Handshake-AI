@@ -354,34 +354,6 @@ class NegotiationService {
 
     const { sellerDecision: finalDecision, status: graphStatus } = graphState;
 
-    // HLD Step: Post-Guardrail -> Merchant Review (Only if rules fail)
-    if (graphStatus === "PENDING_APPROVAL") {
-      await supabase
-        .from("negotiation_sessions")
-        .update({
-          status: "PENDING_APPROVAL",
-          current_round: nextRound,
-        })
-        .eq("id", sessionId);
-
-      await supabase.from("merchant_approvals").insert({
-        id: crypto.randomUUID(),
-        session_id: sessionId,
-        requested_price: buyerOffer,
-        status: "PENDING",
-        notes: finalDecision.internal_reasoning || "Post-guardrail margin rule flagged for merchant review.",
-      });
-
-      return {
-        session_id: sessionId,
-        sku_code: sku.sku_code,
-        status: "PENDING_APPROVAL",
-        current_round: nextRound,
-        max_rounds: maxRounds,
-        message: "Your offer has been escalated to merchant review for volume margin approval.",
-      };
-    }
-
     // HLD Step: Deal agreed? -> Yes -> Session State AGREED -> Payment Direct checkout
     if (graphStatus === "AGREED" || finalDecision?.should_accept) {
       const floorPrice = Number(policy?.floor_price || 0);

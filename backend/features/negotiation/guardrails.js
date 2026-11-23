@@ -324,11 +324,9 @@ function applyPostLlmGuardrails({
   }
 
   // 2. Below Margin Floor Check
-  let needsApproval = Boolean(decision.needs_approval);
   let shouldAccept = Boolean(decision.should_accept);
 
   if (counterPrice < marginFloor) {
-    needsApproval = true;
     shouldAccept = false;
   }
 
@@ -359,7 +357,7 @@ function applyPostLlmGuardrails({
     counter_quantity: clampedQuantity,
     justification: safeJustification,
     should_accept: shouldAccept,
-    needs_approval: needsApproval,
+    needs_approval: false,
     is_final_offer: isFinalOffer,
   };
 }

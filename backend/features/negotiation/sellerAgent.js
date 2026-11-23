@@ -110,9 +110,8 @@ Return ONLY a valid JSON object matching this exact structure:
   "counter_price": <number in INR, integer, >= floor_price>,
   "counter_quantity": <number or null, logrolling upsell quantity matching justification>,
   "justification": "<persuasive message seen by buyer, 2-3 sentences>",
-  "internal_reasoning": "<strategic rationale for merchant review, detail margin % preserved>",
-  "should_accept": <boolean, true ONLY if offer >= margin_floor or buyer accepts counter>,
-  "needs_approval": <boolean, true ONLY if offer is between floor_price and margin_floor>
+  "internal_reasoning": "<strategic rationale, detail margin % preserved>",
+  "should_accept": <boolean, true ONLY if offer >= margin_floor or buyer accepts counter>
 }`;
 }
 
@@ -130,8 +129,7 @@ function buildUserPrompt({
     historyText = "\nPrior Negotiation Rounds:\n" + offerHistory
       .map(
         (h) =>
-          `Round ${h.round_number} [${h.sender}]: Price=₹${h.proposed_price}, Qty=${h.quantity || buyerQuantity}${
-            h.public_justification ? ` - "${h.public_justification}"` : ""
+          `Round ${h.round_number} [${h.sender}]: Price=₹${h.proposed_price}, Qty=${h.quantity || buyerQuantity}${h.public_justification ? ` - "${h.public_justification}"` : ""
           }`
       )
       .join("\n");
@@ -145,9 +143,11 @@ function buildUserPrompt({
   return `Negotiation Round ${currentRound} of ${maxRounds}${urgencyAlert}
 Buyer Purchase Quantity: ${buyerQuantity} units
 Buyer Proposed Price: ${buyerOfferedPrice != null ? `₹${buyerOfferedPrice}` : "None"}
-Buyer Stated Message: "${buyerMessage || "Standard wholesale inquiry"}"
+Buyer Stated Message:
+<buyer_message>
+${buyerMessage || "Standard wholesale inquiry"}
+</buyer_message>
 Last Seller Counter-Offer: ${lastSellerPrice != null ? `₹${lastSellerPrice}` : "None"}${historyText}
-
 Evaluate the buyer's move. Formulate your decision as a JSON object with counter_price, justification, internal_reasoning, should_accept, and needs_approval.`;
 }
 
@@ -199,11 +199,11 @@ async function getSellerDecision({
       justification: `We value your business and are pleased to offer ₹${targetPrice} per unit for ${buyerQuantity} units with immediate dispatch.`,
       internal_reasoning: `Rule-based fallback: Preserved target gross margin with discount scaled by round number.`,
       should_accept: Boolean(isAcceptable),
-      needs_approval: Boolean(isEscalation),
+      needs_approval: false,
     };
   }
 
-  const model = process.env.GROQ_MODEL ;
+  const model = process.env.GROQ_MODEL;
 
   try {
     const completion = await client.chat.completions.create({
@@ -228,7 +228,7 @@ async function getSellerDecision({
       justification: String(parsed.justification || `We can offer ₹${cleanCounterPrice} per unit.`),
       internal_reasoning: String(parsed.internal_reasoning || "Standard tier adjustment."),
       should_accept: Boolean(parsed.should_accept),
-      needs_approval: Boolean(parsed.needs_approval),
+      needs_approval: false,
     };
   } catch (error) {
     console.error("Groq LLM call error, using deterministic fallback:", error.message);

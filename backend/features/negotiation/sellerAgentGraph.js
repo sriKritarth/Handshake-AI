@@ -215,44 +215,34 @@ async function postGuardrailNode(state) {
     maxRounds,
   });
 
-  const orderQty = Number(buyerOffer.quantity || 1);
 
-  // --- PART B: Inventory Shortage Escalation & Trade Secret Protection ---
-  const batchIncentiveRule = waterfallResult?.rule_results?.find(
-    (r) => r.rule_name === "batch_liquidation_incentive" && r.passed
-  );
+  if (lastSellerPrice && finalDecision.counter_price > Number(lastSellerPrice)) {
+    finalDecision.counter_price = Number(lastSellerPrice);
+  }
+
+  const orderQty = Number(buyerOffer.quantity || 1);
   const availableStock = Number(
     catalogSku.inventory_qty ??
     catalogSku.stock_qty ??
     0
   );
-  const isQuantityShortage = Boolean(batchIncentiveRule) || (availableStock > 0 && orderQty > availableStock);
 
   let nextStatus = "IN_PROGRESS";
 
-  if (isQuantityShortage) {
-    finalDecision.needs_approval = true;
-    finalDecision.should_accept = false;
-    finalDecision.justification = 
-      "Thank you for your bulk wholesale order. Because your requested volume exceeds our immediate ready-dispatch allocation, we have forwarded your order to our merchant desk for custom volume allocation and fulfillment scheduling. Our team will review the request and update you shortly.";
-    finalDecision.internal_reasoning = 
-      `Inventory Allocation Alert: Buyer requested ${orderQty} units, which exceeds current ready stock (${availableStock} units). Escalated to merchant for volume procurement and allocation review.`;
-    nextStatus = "PENDING_APPROVAL";
+  // Pure Autonomous Decision State Transition (Zero Merchant Escalation)
+  if (finalDecision.should_accept) {
+    nextStatus = "AGREED";
+  } else if (currentRoundNum >= maxRoundsNum) {
+    nextStatus = "EXPIRED";
   } else {
-    // 2. Rule Check for Merchant Escalation
-    const hasHeavyLotPolicy = pricingPolicy.heavy_lot_threshold != null;
-    const isSmallLotUnderPolicy = hasHeavyLotPolicy && orderQty < Number(pricingPolicy.heavy_lot_threshold);
+    nextStatus = "IN_PROGRESS";
+  }
 
-    if (finalDecision.needs_approval && isSmallLotUnderPolicy) {
-      finalDecision.needs_approval = false;
-      nextStatus = "IN_PROGRESS";
-    } else if (finalDecision.needs_approval) {
-      nextStatus = "PENDING_APPROVAL"; // Routed to Merchant Review Desk
-    } else if (finalDecision.should_accept) {
-      nextStatus = "AGREED";
-    } else if (currentRound > maxRounds) {
-      nextStatus = "EXPIRED";
-    }
+  // Autonomous Inventory Handling: If buyer requested more than stock, counter with available inventory
+  if (availableStock > 0 && orderQty > availableStock) {
+    finalDecision.counter_quantity = availableStock;
+    finalDecision.justification = `We currently have ${availableStock} units ready for immediate wholesale dispatch. We can offer ₹${finalDecision.counter_price} per unit for these ${availableStock} units.`;
+    finalDecision.internal_reasoning = `Autonomous Inventory Allocation: Buyer requested ${orderQty} units, countered with available stock (${availableStock} units).`;
   }
 
   // 3. Append to LangGraph memory
