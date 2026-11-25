@@ -94,7 +94,8 @@ exports.listSessions = async function (req, res) {
         ),
         razorpay_orders (
           amount,
-          status
+          status,
+          short_url
         )
       `, { count: "exact" })
       .order("created_at", { ascending: false });
@@ -146,6 +147,7 @@ exports.listSessions = async function (req, res) {
         final_agreed_price: s.final_agreed_price || null,
         latest_amount: latestOrder?.amount || 0,
         payment_status: latestOrder?.status || null,
+        checkout_url : (s.status === "AGREED" ? latestOrder?.short_url : null),
         created_at: s.created_at,
         updated_at: s.updated_at,
       };
@@ -270,21 +272,10 @@ exports.buyer_moves = async function (req, res) {
 exports.acceptOffer = async function (req, res) {
   try {
     const { session_id } = req.params;
-
-    let result;
-    // Support test mock overrides of processBuyerMove if present
-    if (negotiationService.processBuyerMove !== Object.getPrototypeOf(negotiationService).processBuyerMove) {
-      result = await negotiationService.processBuyerMove({
-        sessionId: session_id,
-        buyerId: req.user?.id,
-        acceptLastOffer: true,
-      });
-    } else {
-      result = await negotiationService.acceptOffer({
-        sessionId: session_id,
-        buyerId: req.user?.id,
-      });
-    }
+    const result = await negotiationService.acceptOffer({
+      sessionId : session_id,
+      buyerId : req.user?.id,
+    });
 
     return res.status(200).json({
       success: true,
@@ -292,20 +283,17 @@ exports.acceptOffer = async function (req, res) {
       message: "Offer accepted successfully. Proceed to direct checkout.",
     });
   } catch (err) {
-    if (err.statusCode === 410 || err.status === "EXPIRED") {
-      return res.status(410).json({
-        success: false,
-        status: "EXPIRED",
-        message: err.message || "Negotiation session expired due to inactivity.",
-      });
-    }
-    console.error("Accept offer error:", err);
-    return res.status(500).json({
+    // Dynamic status code: err.statusCode preserve karega (400, 410, etc.)
+    const statusCode = err.statusCode || 500;
+    
+    return res.status(statusCode).json({
       success: false,
+      status: err.status || (statusCode === 410 ? "EXPIRED" : "ERROR"),
       message: err.message || "Failed to accept offer",
     });
   }
 };
+
 
 /**
  * Buyer declines offer and walks away

@@ -232,9 +232,11 @@ async function postGuardrailNode(state) {
   // Pure Autonomous Decision State Transition (Zero Merchant Escalation)
   if (finalDecision.should_accept) {
     nextStatus = "AGREED";
-  } else if (currentRoundNum >= maxRoundsNum) {
+  } 
+  else if (currentRoundNum > maxRoundsNum) {
     nextStatus = "EXPIRED";
-  } else {
+  } 
+  else {
     nextStatus = "IN_PROGRESS";
   }
 

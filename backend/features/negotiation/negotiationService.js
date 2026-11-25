@@ -93,7 +93,7 @@ class NegotiationService {
     };
   }
 
-  
+
   async acceptOffer({ sessionId, buyerId, buyerMessage = "" }) {
     const { data: session, error: sessError } = await supabase
       .from("negotiation_sessions")
@@ -126,6 +126,22 @@ class NegotiationService {
       }
       throw err;
     }
+
+    // // negotiationService.js me acceptOffer ke andar
+    // if (session.status === "AGREED") {
+    //   return {
+    //     session_id: sessionId,
+    //     sku_code: session.catalog_skus?.sku_code,
+    //     status: "AGREED",
+    //     current_round: session.current_round,
+    //     final_agreed_price: session.final_agreed_price,
+    //     quantity: session.agreed_quantity ,
+    //     message: "Deal already agreed. Proceed to checkout."
+    //   };
+    // }
+
+
+
 
     const sku = session.catalog_skus;
     const { policy } = await this.getSkuandPolicy(sku.sku_code);
@@ -167,9 +183,9 @@ class NegotiationService {
       ? Number(latestSellerEvent.quantity)
       : Number(session.quantity || allEvents[0]?.quantity || 1);
     const totalAmount = agreedPrice * agreedQuantity;
-    console.log(agreedPrice);
-    console.log(agreedQuantity);
-    console.log(totalAmount);
+    // console.log(agreedPrice);
+    // console.log(agreedQuantity);
+    // console.log(totalAmount);
 
     // Update session to AGREED
     await supabase
@@ -177,7 +193,7 @@ class NegotiationService {
       .update({
         status: "AGREED",
         final_agreed_price: agreedPrice,
-        agreed_quantity : agreedQuantity
+        agreed_quantity: agreedQuantity
       })
       .eq("id", sessionId);
 
@@ -192,7 +208,7 @@ class NegotiationService {
       guardrail_clamped_price: agreedPrice,
       is_rule_passed: true,
       rule_reason: "Buyer accepted seller counter-offer",
-      public_justification: buyerMessage || "Buyer agreed to seller counter-offer.",
+      public_justification: "Buyer agreed to seller counter-offer.",
     });
 
     if (buyerAcceptError) {
@@ -267,7 +283,7 @@ class NegotiationService {
     }
 
     const sku = session.catalog_skus;
-    const {policy}  = await this.getSkuandPolicy(sku.sku_code);
+    const { policy } = await this.getSkuandPolicy(sku.sku_code);
     const maxRounds = (policy?.max_rounds || 5);
 
     // Fetch latest events (use joined session.offer_events first to avoid redundant query)
@@ -377,7 +393,7 @@ class NegotiationService {
         .update({
           status: "AGREED",
           final_agreed_price: agreedPrice,
-          agreed_quantity : quantity,
+          agreed_quantity: quantity,
           current_round: nextRound,
         })
         .eq("id", sessionId);
@@ -424,14 +440,16 @@ class NegotiationService {
 
     // HLD Step: Round < 5? -> No -> Negotiation Expired
     if (graphStatus === "EXPIRED" || nextRound > maxRounds) {
-      await supabase
+      const { error: expireError } = await supabase
         .from("negotiation_sessions")
         .update({
           status: "EXPIRED",
           current_round: nextRound,
-          final_offer_price: finalDecision.counter_price,
         })
         .eq("id", sessionId);
+      if (expireError) {
+        throw new Error(`Failed to mark session expired: ${expireError.message}`);
+      }
 
       return {
         session_id: sessionId,
@@ -462,7 +480,7 @@ class NegotiationService {
       proposed_price: finalDecision.counter_price,
       guardrail_clamped_price: finalDecision.counter_price,
       is_rule_passed: true,
-      rule_reason:"Seller counter-offer",
+      rule_reason: "Seller counter-offer",
       public_justification: finalDecision.justification,
     });
 
@@ -559,7 +577,7 @@ class NegotiationService {
         .update({
           status: "AGREED",
           final_agreed_price: agreedPrice,
-          agreed_quantity : qty
+          agreed_quantity: qty
         })
         .eq("id", sessionId);
 
