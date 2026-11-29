@@ -64,7 +64,7 @@ async function createSettlementOrder({ sessionId, amount, buyerId, skuCode, prod
     }
   }
 
-  console.log("Settlement Razorpay order ID:", realOrderId);
+  // console.log("Settlement Razorpay order ID:", realOrderId);
 
 
   const { data: newOrder, error } = await supabase

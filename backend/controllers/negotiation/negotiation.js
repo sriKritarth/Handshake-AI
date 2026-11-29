@@ -1,5 +1,6 @@
 const supabase = require("../../config/db.js");
 const negotiationService = require("../../features/negotiation/negotiationService");
+const { sendErrorResponse } = require("../../utils/errorResponse");
 require("dotenv").config();
 
 /**
@@ -42,11 +43,7 @@ exports.createSession = async function (req, res) {
       message: "Negotiation session initiated successfully",
     });
   } catch (err) {
-    console.error("Session creation error:", err);
-    return res.status(err.message.includes("not found") ? 404 : 500).json({
-      success: false,
-      message: err.message || "Internal server error",
-    });
+    return sendErrorResponse(res, err, "Internal server error");
   }
 };
 
@@ -169,11 +166,7 @@ exports.listSessions = async function (req, res) {
       message: "Sessions retrieved successfully",
     });
   } catch (err) {
-    console.error("List sessions error:", err);
-    return res.status(500).json({
-      success: false,
-      message: err.message || "Internal server error",
-    });
+    return sendErrorResponse(res, err, "Internal server error");
   }
 };
 
@@ -192,18 +185,7 @@ exports.getSession = async function (req, res) {
       message: "Session retrieved successfully",
     });
   } catch (err) {
-    if (err.statusCode === 410 || err.status === "EXPIRED") {
-      return res.status(410).json({
-        success: false,
-        status: "EXPIRED",
-        message: err.message || "Negotiation session expired due to inactivity.",
-      });
-    }
-    console.error("Get session error:", err);
-    return res.status(err.message?.includes("not found") ? 404 : 500).json({
-      success: false,
-      message: err.message || "Internal server error",
-    });
+    return sendErrorResponse(res, err, "Internal server error");
   }
 };
 
@@ -250,18 +232,7 @@ exports.buyer_moves = async function (req, res) {
       message: "Negotiation move processed successfully",
     });
   } catch (err) {
-    if (err.statusCode === 410 || err.status === "EXPIRED") {
-      return res.status(410).json({
-        success: false,
-        status: "EXPIRED",
-        message: err.message || "Negotiation session expired due to inactivity.",
-      });
-    }
-    console.error("Buyer move error:", err);
-    return res.status(500).json({
-      success: false,
-      message: err.message || "Failed to process negotiation move",
-    });
+    return sendErrorResponse(res, err, "Failed to process negotiation move");
   }
 };
 
@@ -283,14 +254,7 @@ exports.acceptOffer = async function (req, res) {
       message: "Offer accepted successfully. Proceed to direct checkout.",
     });
   } catch (err) {
-    // Dynamic status code: err.statusCode preserve karega (400, 410, etc.)
-    const statusCode = err.statusCode || 500;
-    
-    return res.status(statusCode).json({
-      success: false,
-      status: err.status || (statusCode === 410 ? "EXPIRED" : "ERROR"),
-      message: err.message || "Failed to accept offer",
-    });
+    return sendErrorResponse(res, err, "Failed to accept offer");
   }
 };
 
@@ -313,10 +277,6 @@ exports.declineOffer = async function (req, res) {
       message: "Negotiation concluded. Offer declined.",
     });
   } catch (err) {
-    console.error("Decline offer error:", err);
-    return res.status(500).json({
-      success: false,
-      message: err.message || "Failed to decline offer",
-    });
+    return sendErrorResponse(res, err, "Failed to decline offer");
   }
 };

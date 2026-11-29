@@ -6,6 +6,7 @@
 const Groq = require("groq-sdk");
 require("dotenv").config();
 
+
 let groqClient = null;
 
 function getGroqClient() {
@@ -123,32 +124,111 @@ function buildUserPrompt({
   buyerMessage,
   lastSellerPrice,
   offerHistory = [],
+  evaluatorFeedback = "",
+  previousDraft = null,
 }) {
-  let historyText = "";
-  if (Array.isArray(offerHistory) && offerHistory.length > 0) {
-    historyText = "\nPrior Negotiation Rounds:\n" + offerHistory
-      .map(
-        (h) =>
-          `Round ${h.round_number} [${h.sender}]: Price=₹${h.proposed_price}, Qty=${h.quantity || buyerQuantity}${h.public_justification ? ` - "${h.public_justification}"` : ""
-          }`
-      )
-      .join("\n");
-  }
+  const recentHistory = Array.isArray(offerHistory) ? offerHistory.slice(-4) : [];
+  const historyText = recentHistory.length > 0
+    ? `\n<archived_negotiation_history>\n${recentHistory
+      .map((h) => `R${h.round_number} [${h.sender}]: Price=₹${h.proposed_price}, Qty=${h.quantity || buyerQuantity}`)
+      .join("\n")}\n</archived_negotiation_history>`
+    : "";
 
   const isClosingRound = currentRound >= maxRounds - 1;
   const urgencyAlert = isClosingRound
-    ? `\n⚠️ CLOSING WINDOW: Round ${currentRound} of ${maxRounds}. Negotiation is concluding soon. Concede closer to margin floor to finalize agreement.`
+    ? `\nCLOSING WINDOW: Round ${currentRound} of ${maxRounds}. Concede closer to margin floor to finalize agreement.`
     : "";
 
-  return `Negotiation Round ${currentRound} of ${maxRounds}${urgencyAlert}
+  const optimizerBlock = evaluatorFeedback
+    ? `\n<optimizer_feedback>
+YOUR PREVIOUS DRAFT WAS REJECTED BY QUALITY AUDIT.
+Previous Draft: ${JSON.stringify(previousDraft)}
+Auditor Feedback: "${evaluatorFeedback}"
+TASK: Fix ONLY the flagged issues above and return an improved JSON response.
+</optimizer_feedback>`
+    : "";
+
+  return `${historyText}
+
+<current_active_turn>
+Negotiation Round ${currentRound} of ${maxRounds}${urgencyAlert}
 Buyer Purchase Quantity: ${buyerQuantity} units
 Buyer Proposed Price: ${buyerOfferedPrice != null ? `₹${buyerOfferedPrice}` : "None"}
-Buyer Stated Message:
+Last Seller Counter-Offer: ${lastSellerPrice != null ? `₹${lastSellerPrice}` : "None"}
 <buyer_message>
 ${buyerMessage || "Standard wholesale inquiry"}
 </buyer_message>
-Last Seller Counter-Offer: ${lastSellerPrice != null ? `₹${lastSellerPrice}` : "None"}${historyText}
-Evaluate the buyer's move. Formulate your decision as a JSON object with counter_price, justification, internal_reasoning, should_accept, and needs_approval.`;
+</current_active_turn>${optimizerBlock}
+
+Respond ONLY with valid JSON (counter_price, counter_quantity, justification, internal_reasoning, should_accept). Ensure justification matches Round ${currentRound} numbers.`;
+}
+
+const EVALUATOR_SYSTEM_PROMPT = `You are a strict B2B Commercial Audit Evaluator reviewing an AI Sales Agent's draft reply before sending it to a buyer.
+
+Audit the draft against these 5 rules:
+1. TEXT-TO-JSON MATCH: The price and quantity written in "justification" MUST exactly match "counter_price" and "counter_quantity". No stale prices from earlier rounds.
+2. BUYER RENEGING GUARD: If the buyer reduced their proposed price compared to their previous round WITHOUT increasing quantity, "should_accept" MUST be false.
+3. CONFIDENTIALITY: "justification" MUST NOT mention cost_price, floor_price, internal margins, or exact warehouse stock numbers.
+4. TONE & LENGTH: Polite, confident B2B tone, 2-3 sentences max, no awkward decimals or raw math formulas.
+5. RELEVANCE: Must directly address the buyer's current round message/objection.
+
+Return ONLY valid JSON:
+{
+  "verdict": "PASS" or "FAIL",
+  "feedback": "If PASS, return 'Approved'. If FAIL, give 1-2 crisp sentences explaining exactly what to fix."
+}`;
+
+function buildEvaluatorPrompt({ draftDecision, buyerOffer, currentRound, offerHistory = [] }) {
+  const buyerHistory = (offerHistory || [])
+    .filter((h) => (h.sender || "").toUpperCase() === "BUYER")
+    .slice(-2)
+    .map((h) => `R${h.round_number}: ₹${h.proposed_price} x ${h.quantity}`)
+    .join(" | ");
+
+  return `<context>
+Round: ${currentRound}
+Prior Buyer Bids: ${buyerHistory || "None"}
+Current Buyer Offer: ₹${buyerOffer.offered_price} x ${buyerOffer.quantity} units
+Buyer Message: "${buyerOffer.message || "Standard inquiry"}"
+</context>
+
+<draft_to_audit>
+${JSON.stringify({
+    counter_price: draftDecision.counter_price,
+    counter_quantity: draftDecision.counter_quantity,
+    justification: draftDecision.justification,
+    should_accept: draftDecision.should_accept,
+  })}
+</draft_to_audit>`;
+}
+
+
+async function callGroqWithFallback(client, messages) {
+  const primary = process.env.GROQ_MODEL;
+  const fallback = process.env.GROQ_FALLBACK_MODEL;
+
+  try {
+    return await client.chat.completions.create({
+      messages,
+      model: primary,
+      temperature: 0.3,
+      response_format: { type: "json_object" },
+    });
+  } catch (primaryErr) {
+    console.warn(`Primary model '${primary}' failed (${primaryErr.status || primaryErr.message}), switching to '${fallback}'`);
+
+    try {
+      return await client.chat.completions.create({
+        messages,
+        model: fallback,
+        temperature: 0.3,
+        response_format: { type: "json_object" },
+      });
+    } catch (fallbackErr) {
+      console.error(`Fallback model '${fallback}' also failed:`, fallbackErr.status || fallbackErr.message);
+      return null;
+    }
+  }
 }
 
 async function getSellerDecision({
@@ -161,6 +241,8 @@ async function getSellerDecision({
   buyerMessage,
   lastSellerPrice,
   offerHistory = [],
+  evaluatorFeedback = "",
+  previousDraft = null,
 }) {
   const client = getGroqClient();
 
@@ -173,6 +255,8 @@ async function getSellerDecision({
     buyerMessage,
     lastSellerPrice,
     offerHistory,
+    evaluatorFeedback,
+    previousDraft,
   });
 
   const listPrice = Number(catalogSku.base_price || pricingPolicy.list_price || 500);
@@ -185,36 +269,22 @@ async function getSellerDecision({
 
   // If no Groq API key is set, use deterministic commercial fallback
   if (!client) {
-    console.warn("GROQ_API_KEY is not configured. Using deterministic fallback.");
-    const targetPrice = Math.max(
-      Math.round(listPrice * (1.0 - (currentRound * 0.04))),
-      Math.round(marginFloor)
-    );
-    const isAcceptable = buyerOfferedPrice && buyerOfferedPrice >= marginFloor;
-    const isEscalation = buyerOfferedPrice && buyerOfferedPrice >= floorPrice && buyerOfferedPrice < marginFloor;
-
-    return {
-      counter_price: isAcceptable ? buyerOfferedPrice : targetPrice,
-      counter_quantity: null,
-      justification: `We value your business and are pleased to offer ₹${targetPrice} per unit for ${buyerQuantity} units with immediate dispatch.`,
-      internal_reasoning: `Rule-based fallback: Preserved target gross margin with discount scaled by round number.`,
-      should_accept: Boolean(isAcceptable),
-      needs_approval: false,
-    };
+    console.error("GROQ_API_KEY is not configured. Using deterministic fallback.");
+    const err = new Error("Negotiation service is temporarily unavailable.");
+    err.statusCode = 429;
+    throw err;
   }
 
-  const model = process.env.GROQ_MODEL;
 
   try {
-    const completion = await client.chat.completions.create({
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-      model: model,
-      temperature: 0.3,
-      response_format: { type: "json_object" },
-    });
+    const completion = await callGroqWithFallback(client, [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userPrompt },
+    ]);
+
+    if (!completion) {
+      throw new Error("AI Agent reached its capacity");
+    }
 
     const rawContent = completion.choices[0]?.message?.content || "{}";
     const parsed = JSON.parse(rawContent);
@@ -247,9 +317,55 @@ async function getSellerDecision({
   }
 }
 
+async function evaluateSellerDraft({ draftDecision, buyerOffer, currentRound, offerHistory = [] }) {
+  const client = getGroqClient();
+  if (!client) {
+    console.error("[EVALUATOR_ERROR] Groq client unavailable: GROQ_API_KEY missing or invalid.");
+    const err = new Error("Negotiation service is temporarily unavailable.");
+    err.statusCode = 429;
+    throw err;
+  }
+
+  const evalModels = [
+    process.env.GROQ_EVALUATOR_MODEL,
+    "llama-3.1-8b-instant",
+  ].filter(Boolean);
+
+  const evalMessages = [
+    { role: "system", content: EVALUATOR_SYSTEM_PROMPT },
+    { role: "user", content: buildEvaluatorPrompt({ draftDecision, buyerOffer, currentRound, offerHistory }) },
+  ];
+
+  for (const model of evalModels) {
+    try {
+      const completion = await client.chat.completions.create({
+        messages: evalMessages,
+        model,
+        temperature: 0.1,
+        response_format: { type: "json_object" },
+      });
+
+      const raw = completion.choices[0]?.message?.content || "{}";
+      const parsed = JSON.parse(raw);
+      const verdict = String(parsed.verdict || "FAIL").toUpperCase() === "FAIL" ? "FAIL" : "PASS";
+      return {
+        verdict,
+        feedback: String(parsed.feedback || "fail"),
+      };
+    } catch (err) {
+      console.warn(`[EVALUATOR] Model '${model}' failed:`, err.status || err.message);
+    }
+  }
+
+  return { verdict: "FAIL", feedback: "Not - Approved" };
+}
+
 module.exports = {
   getSellerDecision,
+  evaluateSellerDraft,
   buildSystemPrompt,
   buildUserPrompt,
+  EVALUATOR_SYSTEM_PROMPT,
+  buildEvaluatorPrompt,
   parseCurrencyNumber,
 };
