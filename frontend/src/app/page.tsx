@@ -8,6 +8,7 @@ import { CatalogSection } from '../components/CatalogSection';
 import { ProductDetailDialog } from '../components/ProductDetailDialog';
 import { NegotiationDialog } from '../components/NegotiationDialog';
 import { OffersDrawer } from '../components/OffersDrawer';
+import { CartDrawer } from '../components/CartDrawer';
 import { AuthModal, type AuthMode } from '../components/AuthModal';
 import { Footer } from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
@@ -18,7 +19,6 @@ function HomeContent() {
   const searchParams = useSearchParams();
   const { isAuthenticated } = useAuth();
 
-  const [onlySaved, setOnlySaved] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<CatalogSku | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthMode>('login');
@@ -31,8 +31,9 @@ function HomeContent() {
   const [negotiationQuantity, setNegotiationQuantity] = useState(1);
   const [isSessionInitializing, setIsSessionInitializing] = useState(false);
 
-  // Offers drawer state
+  // Offers & Cart drawer state
   const [offersDrawerOpen, setOffersDrawerOpen] = useState(false);
+  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -145,13 +146,12 @@ function HomeContent() {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <Header
+        onOpenCart={() => setCartDrawerOpen(true)}
         onOpenAuth={() => {
           setAuthModalMode('login');
           setAuthModalOpen(true);
         }}
         onOpenOffers={() => setOffersDrawerOpen(true)}
-        onToggleSaved={() => setOnlySaved((prev) => !prev)}
-        onlySaved={onlySaved}
         onSearchFocus={handleSearchFocus}
       />
 
@@ -162,8 +162,6 @@ function HomeContent() {
           searchInputRef={searchInputRef}
           onSelectProduct={(product) => setSelectedProduct(product)}
           onStartNegotiation={(product) => handleStartNegotiation(product, 1)}
-          onlySaved={onlySaved}
-          onResetFilters={() => setOnlySaved(false)}
         />
       </main>
 
@@ -200,6 +198,16 @@ function HomeContent() {
         isOpen={offersDrawerOpen}
         onClose={() => setOffersDrawerOpen(false)}
         onResumeSession={handleResumeSession}
+      />
+
+      {/* Cart Drawer */}
+      <CartDrawer
+        isOpen={cartDrawerOpen}
+        onClose={() => setCartDrawerOpen(false)}
+        onOpenAuth={() => {
+          setAuthModalMode('login');
+          setAuthModalOpen(true);
+        }}
       />
 
       {/* Auth Modal */}

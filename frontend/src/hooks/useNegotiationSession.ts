@@ -41,6 +41,7 @@ export function useNegotiationSession(initialSessionId: string | null = null) {
   const [isLiveConnected, setIsLiveConnected] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [status, setStatus] = useState<string>('IN_PROGRESS');
+  const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
 
   const sseRef = useRef<EventSource | null>(null);
   const { addDeal, notify } = useCart();
@@ -164,10 +165,11 @@ export function useNegotiationSession(initialSessionId: string | null = null) {
         setSession(detail);
         setStatus(detail.status);
         setSessionId(detail.session_id);
+        setCheckoutUrl(detail.checkout_url || null);
 
         // Replay offer history into chat
         const replayedMessages: ChatMessage[] = [];
-        for (const ev of detail.offer_history) {
+        detail.offer_history.forEach((ev, idx) => {
           const isBuyer = ev.sender === 'BUYER';
           const qty = ev.quantity || detail.quantity || 1;
           const text = isBuyer
@@ -176,7 +178,7 @@ export function useNegotiationSession(initialSessionId: string | null = null) {
               `Seller counter-offer: ₹${ev.proposed_price} for ${qty} item${qty === 1 ? '' : 's'}.`;
 
           replayedMessages.push({
-            id: `replay-${ev.round_number}-${ev.sender}`,
+            id: `replay-${ev.round_number}-${ev.sender}-${idx}`,
             sender: isBuyer ? 'BUYER' : 'SELLER',
             text: sanitizeClientMessage(text),
             price: ev.proposed_price,
@@ -188,7 +190,7 @@ export function useNegotiationSession(initialSessionId: string | null = null) {
                 })
               : 'Earlier',
           });
-        }
+        });
 
         if (replayedMessages.length === 0) {
           replayedMessages.push({
@@ -256,6 +258,7 @@ export function useNegotiationSession(initialSessionId: string | null = null) {
       const newId = result.session_id;
       setSessionId(newId);
       setStatus('IN_PROGRESS');
+      setCheckoutUrl(null);
 
       // Set initial greeting
       setTranscript([
@@ -312,6 +315,7 @@ export function useNegotiationSession(initialSessionId: string | null = null) {
 
       if (res.status === 'AGREED') {
         const finalPrice = res.final_agreed_price || priceNum;
+        setCheckoutUrl(res.checkout_url || null);
         appendMessage(
           'SELLER',
           `Deal agreed! Price confirmed at ₹${finalPrice} each.`,
@@ -358,10 +362,12 @@ export function useNegotiationSession(initialSessionId: string | null = null) {
     setErrorText(null);
 
     try {
-      await acceptNegotiationDeal(sessionId);
+      const res = await acceptNegotiationDeal(sessionId);
+      const nextCheckoutUrl = res.checkout_url || checkoutUrl || null;
+      setCheckoutUrl(nextCheckoutUrl);
       setStatus('AGREED');
 
-      const unitPrice = currentQuote?.unitPrice || product.base_price;
+      const unitPrice = res.finalPrice || currentQuote?.unitPrice || product.base_price;
       const quantity = currentQuote?.quantity || session?.quantity || 1;
 
       addDeal({
@@ -374,8 +380,14 @@ export function useNegotiationSession(initialSessionId: string | null = null) {
         imageUrl: product.secure_url || product.Image_url || product.image_url,
       });
 
-      notify('Deal confirmed! Added to your bag at the agreed price.');
       closeStream();
+      if (nextCheckoutUrl) {
+        notify('Deal confirmed! Redirecting to checkout...');
+        window.location.href = nextCheckoutUrl;
+        return;
+      }
+
+      notify('Deal confirmed! Added to your bag at the agreed price.');
       if (onAccepted) onAccepted();
     } catch (err: any) {
       setErrorText(err.message || 'Unable to confirm this deal.');
@@ -391,16 +403,15 @@ export function useNegotiationSession(initialSessionId: string | null = null) {
     if (!sessionId || isBusy) return;
 
     setIsBusy(true);
+    setErrorText(null);
     try {
       await declineNegotiationOffer(sessionId);
       setStatus('REJECTED');
       closeStream();
-      appendMessage('SYSTEM', 'You declined the offer and concluded negotiations.');
+      appendMessage('SYSTEM', 'You declined this offer. You can start a new offer on any product anytime.');
       notify('Negotiation ended. Offer declined.');
 
-      setTimeout(() => {
-        if (onDeclined) onDeclined();
-      }, 800);
+      if (onDeclined) onDeclined();
     } catch (err: any) {
       setErrorText(err.message || 'Failed to decline offer.');
     } finally {
@@ -527,6 +538,7 @@ export function useNegotiationSession(initialSessionId: string | null = null) {
     isLiveConnected,
     errorText,
     status,
+    checkoutUrl,
     initSession,
     hydrate,
     submitOffer,

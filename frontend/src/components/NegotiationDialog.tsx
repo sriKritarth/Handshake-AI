@@ -28,7 +28,9 @@ export function NegotiationDialog({
 }: NegotiationDialogProps) {
   const { isAuthenticated } = useAuth();
   const [offerPrice, setOfferPrice] = useState<string>('');
+  const [buyerMessage, setBuyerMessage] = useState<string>('');
   const [quantity, setQuantity] = useState<number>(initialQuantity);
+  const [isExpanded, setIsExpanded] = useState<boolean>(false);
 
   const {
     session,
@@ -38,6 +40,7 @@ export function NegotiationDialog({
     isLiveConnected,
     errorText,
     status,
+    checkoutUrl,
     hydrate,
     submitOffer,
     acceptDeal,
@@ -59,14 +62,14 @@ export function NegotiationDialog({
     }
   }, [isOpen, sessionId, hydrate, closeStream]);
 
-  // Update default offer price when product or session changes
+  // Set initial suggested offer price once when dialog opens or product changes
   useEffect(() => {
-    if (product?.base_price && !offerPrice) {
-      // Suggest standard volume starting discount (e.g. 10% below list price)
+    if (isOpen && product?.base_price) {
       const suggestedStart = Math.round(product.base_price * 0.9);
       setOfferPrice(String(suggestedStart));
+      setBuyerMessage('');
     }
-  }, [product, offerPrice]);
+  }, [isOpen, product?.sku_code]);
 
   // Sync initial quantity
   useEffect(() => {
@@ -115,11 +118,16 @@ export function NegotiationDialog({
       return;
     }
 
-    await submitOffer(priceNum, quantity);
+    await submitOffer(priceNum, quantity, buyerMessage.trim());
+    setBuyerMessage('');
   };
 
   const handleAccept = async () => {
     if (!product) return;
+    if (isAgreed && checkoutUrl) {
+      window.location.href = checkoutUrl;
+      return;
+    }
     await acceptDeal(product, () => {
       onClose();
       if (onProceedToCheckout) {
@@ -129,9 +137,7 @@ export function NegotiationDialog({
   };
 
   const handleDecline = async () => {
-    await declineOffer(() => {
-      onClose();
-    });
+    await declineOffer();
   };
 
   const handleSuggest = async () => {
@@ -155,46 +161,76 @@ export function NegotiationDialog({
 
   return (
     <div
-      className={styles.overlay}
-      onClick={onClose}
+      className={`${styles.overlay} ${isExpanded ? styles.overlayExpanded : ''}`}
+      onClick={isExpanded ? onClose : undefined}
       role="dialog"
-      aria-modal="true"
+      aria-modal={isExpanded}
       aria-labelledby="negotiation-title"
     >
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+      <div
+        className={`${styles.modal} ${isExpanded ? styles.modalExpanded : ''}`}
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className={styles.header}>
           <div className={styles.productSummary}>
             <div className={styles.headerTopRow}>
-              <span className={styles.badge}>Live Wholesale Bargain</span>
+              <span className={styles.badge}>Price Offer</span>
               <span className={styles.liveIndicator}>
                 <span
                   className={`${styles.liveDot} ${
                     !isLiveConnected ? styles.liveDotOffline : ''
                   }`}
                 />
-                {isLiveConnected ? 'Connected to live seller' : 'Live updates standby'}
+                {isLiveConnected ? 'Connected' : 'Standby'}
               </span>
             </div>
             <h2 id="negotiation-title" className={styles.productName}>
               {product.name}
             </h2>
             <div className={styles.pricingMeta}>
-              List Price: {formatPrice(product.base_price)} · SKU: {product.sku_code}
+              List Price: {formatPrice(product.base_price)}
             </div>
           </div>
 
-          <button
-            type="button"
-            className={styles.closeBtn}
-            onClick={onClose}
-            aria-label="Close negotiation dialog"
-          >
-            <svg viewBox="0 0 24 24">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
+          <div className={styles.headerActions}>
+            <button
+              type="button"
+              className={styles.closeBtn}
+              onClick={() => setIsExpanded((prev) => !prev)}
+              aria-label={isExpanded ? 'Dock chat to bottom right' : 'Expand chat window'}
+              title={isExpanded ? 'Minimize chat' : 'Expand chat'}
+            >
+              {isExpanded ? (
+                <svg viewBox="0 0 24 24" fill="none">
+                  <polyline points="4 14 10 14 10 20" />
+                  <polyline points="20 10 14 10 14 4" />
+                  <line x1="14" y1="10" x2="21" y2="3" />
+                  <line x1="3" y1="21" x2="10" y2="14" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" fill="none">
+                  <polyline points="15 3 21 3 21 9" />
+                  <polyline points="9 21 3 21 3 15" />
+                  <line x1="21" y1="3" x2="14" y2="10" />
+                  <line x1="3" y1="21" x2="10" y2="14" />
+                </svg>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className={styles.closeBtn}
+              onClick={onClose}
+              aria-label="Close negotiation dialog"
+              title="Close chat"
+            >
+              <svg viewBox="0 0 24 24">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
         </div>
 
         {/* Body / Chat */}
@@ -289,7 +325,7 @@ export function NegotiationDialog({
                   onClick={handleAccept}
                   disabled={isBusy}
                 >
-                  {isAgreed ? 'Proceed to Bag ↗' : 'Accept Deal ↗'}
+                  {isAgreed ? 'Pay Now ↗' : 'Accept Deal ↗'}
                 </button>
               </div>
             </div>
@@ -324,56 +360,70 @@ export function NegotiationDialog({
 
               {/* Offer Form */}
               <form className={styles.inputForm} onSubmit={handlePropose}>
-                <div className={styles.qtyAdjuster}>
+                <input
+                  type="text"
+                  maxLength={250}
+                  className={styles.messageInput}
+                  placeholder="Add a note for the supplier (optional)..."
+                  value={buyerMessage}
+                  onChange={(e) => setBuyerMessage(e.target.value)}
+                  disabled={isBusy}
+                />
+
+                <div className={styles.inputRow}>
+                  <div className={styles.qtyAdjuster}>
+                    <button
+                      type="button"
+                      className={styles.qtyBtn}
+                      onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                      disabled={isBusy || quantity <= 1}
+                      aria-label="Decrease quantity"
+                    >
+                      −
+                    </button>
+                    <span className={styles.qtyDisplay}>{quantity}</span>
+                    <button
+                      type="button"
+                      className={styles.qtyBtn}
+                      onClick={() => setQuantity((q) => Math.min(100, q + 1))}
+                      disabled={isBusy || quantity >= 100}
+                      aria-label="Increase quantity"
+                    >
+                      +
+                    </button>
+                  </div>
+
+                  <div className={styles.inputGroup}>
+                    <span className={styles.currencyPrefix}>₹</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      className={styles.offerInput}
+                      placeholder="Enter offer price per unit"
+                      value={offerPrice}
+                      onChange={(e) => setOfferPrice(e.target.value.replace(/[^0-9]/g, ''))}
+                      disabled={isBusy}
+                      required
+                    />
+                  </div>
+
                   <button
-                    type="button"
-                    className={styles.qtyBtn}
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                    disabled={isBusy || quantity <= 1}
-                    aria-label="Decrease quantity"
+                    type="submit"
+                    className={styles.submitOfferBtn}
+                    disabled={isBusy || !offerPrice}
                   >
-                    −
-                  </button>
-                  <span className={styles.qtyDisplay}>{quantity}</span>
-                  <button
-                    type="button"
-                    className={styles.qtyBtn}
-                    onClick={() => setQuantity((q) => Math.min(100, q + 1))}
-                    disabled={isBusy || quantity >= 100}
-                    aria-label="Increase quantity"
-                  >
-                    +
+                    {isBusy ? 'Submitting...' : 'Propose Price'}
                   </button>
                 </div>
-
-                <div className={styles.inputGroup}>
-                  <span className={styles.currencyPrefix}>₹</span>
-                  <input
-                    type="number"
-                    min="1"
-                    className={styles.offerInput}
-                    placeholder="Enter offer price per unit"
-                    value={offerPrice}
-                    onChange={(e) => setOfferPrice(e.target.value)}
-                    disabled={isBusy}
-                    required
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className={styles.submitOfferBtn}
-                  disabled={isBusy || !offerPrice}
-                >
-                  {isBusy ? 'Submitting...' : 'Propose Price'}
-                </button>
               </form>
             </>
           ) : (
             <div className={styles.concludedNotice}>
               {status === 'AGREED'
-                ? 'Deal confirmed! You can review and complete payment in your bag.'
-                : 'This negotiation has concluded. You can start a fresh offer anytime.'}
+                ? 'Deal confirmed! Click Pay Now above to complete payment, or pay anytime from My Offers.'
+                : status === 'REJECTED'
+                  ? 'Offer declined. You can start a fresh offer on any product anytime.'
+                  : 'This negotiation has concluded. You can start a fresh offer anytime.'}
             </div>
           )}
         </div>

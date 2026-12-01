@@ -98,7 +98,6 @@ export function ProductDetailDialog({
           <h2 id="product-title" className={styles.title}>
             {activeProduct.name}
           </h2>
-          <div className={styles.itemId}>Item code: {activeProduct.sku_code}</div>
 
           <div className={styles.priceStrip}>
             <span className={styles.priceLabel}>Wholesale price:</span>

@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useState, useEffect, useContext, type ReactNode } from 'react';
+import { useAuth } from './AuthContext';
 
 export interface NegotiatedDeal {
   sessionId: string;
@@ -32,33 +33,63 @@ export interface CartContextType {
 const CartContext = createContext<CartContextType | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
+  const { user, isAuthenticated } = useAuth();
+  const activeUserKey = isAuthenticated && user?.id ? String(user.id) : 'guest';
+
   const [cart, setCart] = useState<Record<string, number>>({});
   const [deals, setDeals] = useState<NegotiatedDeal[]>([]);
   const [saved, setSaved] = useState<string[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
 
-  // Restore on client mount
+  // Load user-scoped cart on mount and whenever auth user changes
   useEffect(() => {
     try {
-      const storedCart = localStorage.getItem('handshake-cart-v1');
-      if (storedCart) setCart(JSON.parse(storedCart));
+      const cartKey = `handshake-cart-v1:${activeUserKey}`;
+      const dealsKey = `handshake-deals-v1:${activeUserKey}`;
 
-      const storedDeals = localStorage.getItem('handshake-deals-v1');
-      if (storedDeals) setDeals(JSON.parse(storedDeals));
+      const storedCartRaw = localStorage.getItem(cartKey);
+      let nextCart: Record<string, number> = storedCartRaw ? JSON.parse(storedCartRaw) : {};
+
+      // If user just signed in and had items in guest cart, merge them into user's cart
+      if (activeUserKey !== 'guest') {
+        const guestCartRaw = localStorage.getItem('handshake-cart-v1:guest');
+        if (guestCartRaw) {
+          const guestCart: Record<string, number> = JSON.parse(guestCartRaw);
+          for (const [sku, qty] of Object.entries(guestCart)) {
+            if (qty > 0) {
+              nextCart = { ...nextCart, [sku]: (nextCart[sku] || 0) + qty };
+            }
+          }
+          localStorage.removeItem('handshake-cart-v1:guest');
+        }
+      }
+
+      const storedDealsRaw = localStorage.getItem(dealsKey);
+      const nextDeals: NegotiatedDeal[] = storedDealsRaw ? JSON.parse(storedDealsRaw) : [];
 
       const storedSaved = localStorage.getItem('handshake-saved-v1');
       if (storedSaved) setSaved(JSON.parse(storedSaved));
-    } catch {}
-  }, []);
 
-  // Sync state to localStorage
+      setCart(nextCart);
+      setDeals(nextDeals);
+    } catch {
+      setCart({});
+      setDeals([]);
+    } finally {
+      setLoadedKey(activeUserKey);
+    }
+  }, [activeUserKey]);
+
+  // Persist cart only after the active user's storage key has been loaded
   useEffect(() => {
+    if (loadedKey !== activeUserKey) return;
     try {
-      localStorage.setItem('handshake-cart-v1', JSON.stringify(cart));
-      localStorage.setItem('handshake-deals-v1', JSON.stringify(deals));
+      localStorage.setItem(`handshake-cart-v1:${activeUserKey}`, JSON.stringify(cart));
+      localStorage.setItem(`handshake-deals-v1:${activeUserKey}`, JSON.stringify(deals));
       localStorage.setItem('handshake-saved-v1', JSON.stringify(saved));
     } catch {}
-  }, [cart, deals, saved]);
+  }, [cart, deals, saved, activeUserKey, loadedKey]);
 
   const notify = (msg: string) => {
     setToastMessage(msg);
@@ -123,8 +154,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   };
 
   const standardCount = Object.values(cart).reduce((sum, q) => sum + q, 0);
-  const dealCount = deals.reduce((sum, d) => sum + d.quantity, 0);
-  const cartCount = standardCount + dealCount;
+  const cartCount = standardCount;
 
   return (
     <CartContext.Provider

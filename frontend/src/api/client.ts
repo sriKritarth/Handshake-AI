@@ -358,6 +358,11 @@ export const apiClient = {
     return json.data !== undefined ? json.data : json;
   },
 
+  async getRaw<T>(endpoint: string): Promise<T> {
+    const res = await executeApiRequest(endpoint, { method: 'GET' });
+    return res.json();
+  },
+
   async post<T>(endpoint: string, body?: unknown): Promise<T> {
     const res = await executeApiRequest(endpoint, {
       method: 'POST',

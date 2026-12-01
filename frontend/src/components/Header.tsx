@@ -8,8 +8,6 @@ export interface HeaderProps {
   onOpenCart?: () => void;
   onOpenAuth: () => void;
   onOpenOffers?: () => void;
-  onToggleSaved: () => void;
-  onlySaved: boolean;
   onSearchFocus?: () => void;
 }
 
@@ -17,16 +15,14 @@ export function Header({
   onOpenCart,
   onOpenAuth,
   onOpenOffers,
-  onToggleSaved,
-  onlySaved,
   onSearchFocus,
 }: HeaderProps) {
   const { user, isAuthenticated, logout } = useAuth();
-  const { cartCount, saved } = useCart();
+  const { cartCount } = useCart();
 
   return (
     <>
-      <div className="utility">Curated wholesale goods · Live negotiation & volume pricing</div>
+      <div className="utility">Curated wholesale goods · Direct supplier pricing</div>
       <div className="wrap">
         <header className={styles.header}>
           <a href="#" className={styles.brand} aria-label="Handshake AI home">
@@ -39,7 +35,13 @@ export function Header({
           <nav className={styles.nav} aria-label="Main navigation">
             <a href="#collection">Products</a>
             <a href="#about">About</a>
-            <a href="#contact">Contact us</a>
+            <a
+              href="https://kritarthdev.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Contact me
+            </a>
           </nav>
 
           <div className={styles.tools}>
@@ -57,19 +59,6 @@ export function Header({
                 </svg>
               </button>
             )}
-
-            <button
-              type="button"
-              className={styles.iconBtn}
-              onClick={onToggleSaved}
-              aria-label={onlySaved ? 'Show all products' : 'Show saved items'}
-              aria-pressed={onlySaved}
-              title={saved.length === 1 ? '1 item saved' : `${saved.length} items saved`}
-            >
-              <svg viewBox="0 0 24 24" fill={onlySaved ? 'var(--green)' : 'none'}>
-                <path d="M12 20S2 14 2 7.7C2 2 9 1 12 6c3-5 10-4 10 1.7C22 14 12 20 12 20Z" />
-              </svg>
-            </button>
 
             {onOpenCart && (
               <button

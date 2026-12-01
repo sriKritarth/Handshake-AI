@@ -25,7 +25,7 @@ export function Footer() {
                 <a href="#collection">Volume discounts</a>
               </li>
               <li>
-                <a href="#contact">Verified suppliers</a>
+                <a href="#about">Verified suppliers</a>
               </li>
             </ul>
           </div>

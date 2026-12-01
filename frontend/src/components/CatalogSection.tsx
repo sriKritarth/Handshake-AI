@@ -3,7 +3,6 @@
 import { useState, useMemo, type RefObject } from 'react';
 import styles from './CatalogSection.module.css';
 import { useCatalog } from '../hooks/useCatalog';
-import { useCart } from '../context/CartContext';
 import { formatPrice } from '../api/client';
 import { getOptimizedImageUrl, handleImageError } from '../utils/images';
 import type { CatalogSku } from '../api/schemas';
@@ -12,19 +11,14 @@ export interface CatalogSectionProps {
   searchInputRef?: RefObject<HTMLInputElement | null>;
   onSelectProduct: (product: CatalogSku) => void;
   onStartNegotiation: (product: CatalogSku) => void;
-  onlySaved: boolean;
-  onResetFilters: () => void;
 }
 
 export function CatalogSection({
   searchInputRef,
   onSelectProduct,
   onStartNegotiation,
-  onlySaved,
-  onResetFilters,
 }: CatalogSectionProps) {
   const { data: items = [], isLoading, isError, error, refetch } = useCatalog();
-  const { saved, toggleSave } = useCart();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -44,11 +38,6 @@ export function CatalogSection({
   // Filter and sort items
   const filteredItems = useMemo(() => {
     let result = [...items];
-
-    // Saved items filter
-    if (onlySaved) {
-      result = result.filter((item) => saved.includes(item.sku_code));
-    }
 
     // Category filter
     if (selectedCategory !== 'All') {
@@ -78,18 +67,16 @@ export function CatalogSection({
     }
 
     return result;
-  }, [items, onlySaved, saved, selectedCategory, searchQuery, sortBy]);
+  }, [items, selectedCategory, searchQuery, sortBy]);
 
   return (
     <section id="collection" className={styles.catalogSection} aria-label="Wholesale collection">
       <div className="wrap">
         <div className={styles.headerBar}>
           <div className={styles.titleArea}>
-            <h2>{onlySaved ? 'Saved items' : 'Curated collection'}</h2>
+            <h2>Curated collection</h2>
             <p>
-              {onlySaved
-                ? `Showing ${filteredItems.length} saved item${filteredItems.length === 1 ? '' : 's'}`
-                : 'Direct access to verified wholesale goods with real-time price negotiation'}
+              Direct access to verified wholesale goods with real-time price negotiation
             </p>
           </div>
 
@@ -102,7 +89,7 @@ export function CatalogSection({
               <input
                 ref={searchInputRef as any}
                 type="search"
-                placeholder="Search by name, item code, or details..."
+                placeholder="Search products, brands, or categories..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 aria-label="Search products"
@@ -175,18 +162,15 @@ export function CatalogSection({
           <div className={styles.stateBox}>
             <h3>No products found</h3>
             <p>
-              {onlySaved
-                ? 'You have not saved any items yet.'
-                : 'We could not find any products matching your search or filters.'}
+              We could not find any products matching your search or filters.
             </p>
-            {(onlySaved || searchQuery || selectedCategory !== 'All') && (
+            {(searchQuery || selectedCategory !== 'All') && (
               <button
                 type="button"
                 className={styles.retryBtn}
                 onClick={() => {
                   setSearchQuery('');
                   setSelectedCategory('All');
-                  onResetFilters();
                 }}
               >
                 Clear all filters
@@ -199,7 +183,6 @@ export function CatalogSection({
         {!isLoading && !isError && filteredItems.length > 0 && (
           <div className={styles.grid}>
             {filteredItems.map((item) => {
-              const isSaved = saved.includes(item.sku_code);
               const imageUrl = getOptimizedImageUrl(
                 item.Image_url,
                 600,
@@ -228,24 +211,6 @@ export function CatalogSection({
                       loading="lazy"
                       onError={(e) => handleImageError(e, item.name)}
                     />
-                    <button
-                      type="button"
-                      className={styles.wishlistBtn}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleSave(item.sku_code);
-                      }}
-                      aria-label={isSaved ? `Remove ${item.name} from saved items` : `Save ${item.name}`}
-                      title={isSaved ? 'Remove from saved items' : 'Save for later'}
-                    >
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill={isSaved ? 'var(--green)' : 'none'}
-                        stroke={isSaved ? 'var(--green)' : 'var(--ink)'}
-                      >
-                        <path d="M12 20S2 14 2 7.7C2 2 9 1 12 6c3-5 10-4 10 1.7C22 14 12 20 12 20Z" />
-                      </svg>
-                    </button>
                   </div>
 
                   <div className={styles.cardBody}>
@@ -256,7 +221,6 @@ export function CatalogSection({
                     >
                       {item.name}
                     </h3>
-                    <div className={styles.skuCode}>Item code: {item.sku_code}</div>
                     {item.description && (
                       <p className={styles.productDesc}>{item.description}</p>
                     )}

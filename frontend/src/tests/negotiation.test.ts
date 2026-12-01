@@ -113,7 +113,7 @@ describe('Negotiation Sessions: Frontend Architecture & Edge-Case Algorithms', (
    */
   describe('Task 2: FetchBuyerNegotiationHistory', () => {
     it('normalizes status to uppercase and maps list defensively', async () => {
-      const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+      const getSpy = vi.spyOn(apiClient, 'getRaw').mockResolvedValueOnce({
         data: [
           {
             id: 'sess-abc',
@@ -128,14 +128,14 @@ describe('Negotiation Sessions: Frontend Architecture & Edge-Case Algorithms', (
       });
 
       const result = await fetchBuyerNegotiationHistory(1, 'in_progress');
-      expect(getSpy).toHaveBeenCalledWith('/sessions?page=1&limit=15&status=IN_PROGRESS');
+      expect(getSpy).toHaveBeenCalledWith('/sessions?page=1&limit=5&status=IN_PROGRESS');
       expect(result.sessions[0].status).toBe('IN_PROGRESS');
       expect(result.sessions[0].latest_counter).toBe(420);
       expect(result.sessions[0].quantity).toBe(5);
     });
 
     it('returns empty list gracefully without crashing on empty data sets', async () => {
-      vi.spyOn(apiClient, 'get').mockResolvedValueOnce({ data: [], total: 0 });
+      vi.spyOn(apiClient, 'getRaw').mockResolvedValueOnce({ data: [], total: 0 });
       const result = await fetchBuyerNegotiationHistory(1, 'ALL');
       expect(result.sessions).toEqual([]);
       expect(result.hasMore).toBe(false);

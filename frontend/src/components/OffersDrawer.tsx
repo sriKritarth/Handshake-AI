@@ -17,18 +17,22 @@ export function OffersDrawer({ isOpen, onClose, onResumeSession }: OffersDrawerP
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const loadOffers = async (targetPage: number, targetStatus: string, append = false) => {
+  const PAGE_SIZE = 5;
+
+  const loadOffers = async (targetPage: number, targetStatus: string) => {
     if (!isAuthenticated) return;
     setIsLoading(true);
     setErrorMsg(null);
 
     try {
-      const res = await fetchBuyerNegotiationHistory(targetPage, targetStatus);
-      setSessions((prev) => (append ? [...prev, ...res.sessions] : res.sessions));
+      const res = await fetchBuyerNegotiationHistory(targetPage, targetStatus, PAGE_SIZE);
+      setSessions(res.sessions);
+      setTotalPages(Math.max(1, res.totalPages));
       setHasMore(res.hasMore);
       setPage(res.page);
     } catch (err: any) {
@@ -41,7 +45,7 @@ export function OffersDrawer({ isOpen, onClose, onResumeSession }: OffersDrawerP
   useEffect(() => {
     if (isOpen && isAuthenticated) {
       setPage(1);
-      loadOffers(1, statusFilter, false);
+      loadOffers(1, statusFilter);
     }
   }, [isOpen, statusFilter, isAuthenticated]);
 
@@ -62,9 +66,9 @@ export function OffersDrawer({ isOpen, onClose, onResumeSession }: OffersDrawerP
           </button>
         </div>
 
-        {/* Status Filters */}
+        {/* Status Filters (Latest 5 per page, no Closed tab) */}
         <div className={styles.tabs} role="tablist">
-          {['ALL', 'IN_PROGRESS', 'AGREED', 'REJECTED'].map((tab) => (
+          {['ALL', 'IN_PROGRESS', 'AGREED', 'PAID'].map((tab) => (
             <button
               key={tab}
               type="button"
@@ -74,12 +78,12 @@ export function OffersDrawer({ isOpen, onClose, onResumeSession }: OffersDrawerP
               onClick={() => setStatusFilter(tab)}
             >
               {tab === 'ALL'
-                ? 'All Offers'
+                ? 'Recent Offers'
                 : tab === 'IN_PROGRESS'
                 ? 'Active'
                 : tab === 'AGREED'
-                ? 'Agreed Deals'
-                : 'Concluded'}
+                ? 'Agreed'
+                : 'Paid'}
             </button>
           ))}
         </div>
@@ -104,21 +108,30 @@ export function OffersDrawer({ isOpen, onClose, onResumeSession }: OffersDrawerP
 
           {sessions.map((item) => {
             const statusUpper = item.status.toUpperCase();
-            const badgeClass =
-              statusUpper === 'AGREED'
-                ? styles.statusAgreed
-                : statusUpper === 'IN_PROGRESS'
-                ? styles.statusInProgress
-                : statusUpper === 'REJECTED'
-                ? styles.statusRejected
-                : styles.statusExpired;
+            const paymentStatusUpper = (item.payment_status || '').toUpperCase();
+            const isPaid = statusUpper === 'PAID' || paymentStatusUpper === 'PAID';
+            const isUnpaidAgreed = statusUpper === 'AGREED' && !isPaid;
+
+            const badgeClass = isPaid
+              ? styles.statusPaid
+              : statusUpper === 'AGREED'
+              ? styles.statusAgreed
+              : statusUpper === 'IN_PROGRESS'
+              ? styles.statusInProgress
+              : statusUpper === 'REJECTED'
+              ? styles.statusRejected
+              : styles.statusExpired;
 
             return (
               <div key={item.session_id} className={styles.offerCard}>
                 <div className={styles.cardTop}>
                   <h3 className={styles.productName}>{item.product_name}</h3>
                   <span className={`${styles.statusBadge} ${badgeClass}`}>
-                    {statusUpper === 'IN_PROGRESS' ? 'Negotiating' : statusUpper}
+                    {statusUpper === 'IN_PROGRESS'
+                      ? 'Negotiating'
+                      : isPaid
+                      ? 'Order Placed'
+                      : statusUpper}
                   </span>
                 </div>
 
@@ -135,29 +148,56 @@ export function OffersDrawer({ isOpen, onClose, onResumeSession }: OffersDrawerP
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  className={styles.resumeBtn}
-                  onClick={() => {
-                    onResumeSession(item.session_id, item.sku_code);
-                    onClose();
-                  }}
-                >
-                  {statusUpper === 'IN_PROGRESS' ? 'Continue Bargaining ↗' : 'View Details ↗'}
-                </button>
+                <div className={styles.cardActions}>
+                  {isUnpaidAgreed && item.checkout_url ? (
+                    <button
+                      type="button"
+                      className={styles.payNowBtn}
+                      onClick={() => {
+                        window.location.href = item.checkout_url!;
+                      }}
+                    >
+                      Pay Now ↗
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={styles.resumeBtn}
+                      onClick={() => {
+                        onResumeSession(item.session_id, item.sku_code);
+                        onClose();
+                      }}
+                    >
+                      {statusUpper === 'IN_PROGRESS' ? 'Continue Bargaining ↗' : 'View Details ↗'}
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })}
 
-          {hasMore && (
-            <button
-              type="button"
-              className={styles.loadMoreBtn}
-              onClick={() => loadOffers(page + 1, statusFilter, true)}
-              disabled={isLoading}
-            >
-              {isLoading ? 'Loading...' : 'Load More Offers'}
-            </button>
+          {(page > 1 || hasMore) && (
+            <div className={styles.paginationBar}>
+              <button
+                type="button"
+                className={styles.pageBtn}
+                onClick={() => loadOffers(page - 1, statusFilter)}
+                disabled={isLoading || page <= 1}
+              >
+                ← Prev
+              </button>
+              <span className={styles.pageInfo}>
+                Page {page} of {totalPages}
+              </span>
+              <button
+                type="button"
+                className={styles.pageBtn}
+                onClick={() => loadOffers(page + 1, statusFilter)}
+                disabled={isLoading || !hasMore}
+              >
+                Next →
+              </button>
+            </div>
           )}
         </div>
       </div>

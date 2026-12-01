@@ -10,7 +10,7 @@ export function Hero() {
             Considered wholesale for <em>focused</em> living.
           </h1>
           <p className={styles.desc}>
-            Direct from verified suppliers. Transparent wholesale pricing with live negotiation on volume orders.
+            Direct from verified suppliers. Transparent wholesale pricing on bulk orders.
           </p>
 
           <div className={styles.actions}>

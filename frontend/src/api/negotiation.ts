@@ -44,6 +44,7 @@ export interface SessionDetail {
   product_name: string;
   latest_seller_price: number | null;
   final_agreed_price: number | null;
+  checkout_url?: string | null;
   offer_history: OfferEvent[];
   expires_at?: string;
 }
@@ -57,6 +58,8 @@ export interface SessionSummary {
   base_price: number;
   agreed_price: number | null;
   latest_counter: number | null;
+  payment_status?: string | null;
+  checkout_url?: string | null;
   created_date: string;
 }
 
@@ -66,6 +69,7 @@ export interface BuyerMoveResponse {
   counter_quantity?: number;
   draft_justification?: string;
   final_agreed_price?: number;
+  checkout_url?: string | null;
   message?: string;
 }
 
@@ -152,21 +156,30 @@ export async function initializeNegotiationSession(
  */
 export async function fetchBuyerNegotiationHistory(
   pageNumber = 1,
-  selectedStatus = 'ALL'
+  selectedStatus = 'ALL',
+  limit = 5
 ): Promise<{
   sessions: SessionSummary[];
   total: number;
+  totalPages: number;
   hasMore: boolean;
   page: number;
 }> {
   const safePage = Math.max(1, Math.floor(Number(pageNumber) || 1));
-  const safeLimit = 15;
+  const safeLimit = Math.max(1, Math.min(50, Math.floor(Number(limit) || 5)));
   const safeStatus = selectedStatus && selectedStatus !== 'ALL' ? selectedStatus.toUpperCase() : 'ALL';
 
-  const endpoint = `/sessions?page=${safePage}&limit=${safeLimit}&status=${safeStatus}`;
+  const endpoint =
+    safeStatus === 'ALL'
+      ? `/sessions?page=${safePage}&limit=${safeLimit}`
+      : `/sessions?page=${safePage}&limit=${safeLimit}&status=${safeStatus}`;
 
-  const res = await apiClient.get<any>(endpoint);
-  const rawList: any[] = Array.isArray(res?.data) ? res.data : [];
+  const res = await apiClient.getRaw<any>(endpoint);
+  const rawList: any[] = Array.isArray(res)
+    ? res
+    : Array.isArray(res?.data)
+      ? res.data
+      : [];
 
   const sessions: SessionSummary[] = rawList.map((item) => {
     const skuInfo = item.catalog_skus || {};
@@ -174,24 +187,33 @@ export async function fetchBuyerNegotiationHistory(
     const latestEvent = events.length > 0 ? events[events.length - 1] : null;
 
     return {
-      session_id: item.id || item.session_id,
+      session_id: item.session_id || item.id,
       status: String(item.status || 'IN_PROGRESS').toUpperCase(),
-      product_name: skuInfo.name || item.product_name || 'Wholesale Inventory Item',
-      sku_code: skuInfo.sku_code || item.sku_code || '',
+      product_name: item.product_name || skuInfo.name || 'Wholesale Inventory Item',
+      sku_code: item.sku_code || skuInfo.sku_code || '',
       quantity: Number(item.quantity || latestEvent?.quantity || 1),
-      base_price: Number(skuInfo.base_price || item.base_price || 0),
-      agreed_price: item.final_agreed_price ? Number(item.final_agreed_price) : null,
-      latest_counter: latestEvent?.proposed_price ? Number(latestEvent.proposed_price) : null,
+      base_price: Number(item.base_price ?? skuInfo.base_price ?? 0),
+      agreed_price: item.final_agreed_price != null ? Number(item.final_agreed_price) : null,
+      latest_counter:
+        item.latest_seller_price != null
+          ? Number(item.latest_seller_price)
+          : latestEvent?.proposed_price != null
+            ? Number(latestEvent.proposed_price)
+            : null,
+      payment_status: item.payment_status ? String(item.payment_status).toUpperCase() : null,
+      checkout_url: item.checkout_url || null,
       created_date: item.created_at ? new Date(item.created_at).toLocaleDateString('en-IN') : 'Recently',
     };
   });
 
-  const total = Number(res?.total || sessions.length);
+  const total = Number(res?.total ?? sessions.length);
+  const totalPages = Number(res?.total_pages ?? (Math.ceil(total / safeLimit) || (total > 0 ? 1 : 0)));
   const hasMore = Boolean(res?.has_more ?? safePage * safeLimit < total);
 
   return {
     sessions,
     total,
+    totalPages,
     hasMore,
     page: safePage,
   };
@@ -232,6 +254,7 @@ export async function hydrateSessionDetails(sessionId: string): Promise<SessionD
       product_name: raw.product_name || 'Wholesale Product',
       latest_seller_price: raw.latest_seller_price ? Number(raw.latest_seller_price) : null,
       final_agreed_price: raw.final_agreed_price ? Number(raw.final_agreed_price) : null,
+      checkout_url: raw.checkout_url || null,
       offer_history: offerHistory,
       expires_at: raw.expires_at,
     };
@@ -284,6 +307,7 @@ export async function submitBuyerOffer(
       counter_quantity: data.counter_quantity ? Number(data.counter_quantity) : qtyNum,
       draft_justification: sanitizeClientMessage(data.draft_justification || data.message),
       final_agreed_price: data.final_agreed_price ? Number(data.final_agreed_price) : undefined,
+      checkout_url: data.checkout_url || null,
       message: sanitizeClientMessage(data.message),
     };
   } catch (err: any) {
@@ -295,6 +319,9 @@ export async function submitBuyerOffer(
     }
     if (err?.status === 429) {
       throw new Error('You are sending offers too quickly. Please pause for a moment.');
+    }
+    if (err?.status === 503) {
+      throw new Error('Our pricing assistant is momentarily busy. Please try again in a moment.');
     }
     throw new Error(
       sanitizeClientMessage(err.message) ||
@@ -309,17 +336,21 @@ export async function submitBuyerOffer(
  */
 export async function acceptNegotiationDeal(
   sessionId: string
-): Promise<{ success: boolean; finalPrice?: number }> {
+): Promise<{ success: boolean; finalPrice?: number; checkout_url?: string | null }> {
   try {
     const res = await apiClient.post<any>(`/sessions/${encodeURIComponent(sessionId)}/accept`, {});
     const data = res.data || res;
     return {
       success: true,
       finalPrice: data.final_agreed_price ? Number(data.final_agreed_price) : undefined,
+      checkout_url: data.checkout_url || null,
     };
   } catch (err: any) {
     if (err?.status === 410) {
       throw new Error('This offer has expired. Please propose a new price.');
+    }
+    if (err?.status === 503) {
+      throw new Error('Unable to reach checkout right now. Please try again in a moment.');
     }
     throw new Error(
       sanitizeClientMessage(err.message) ||
