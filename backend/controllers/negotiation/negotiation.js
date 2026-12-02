@@ -1,5 +1,6 @@
 const supabase = require("../../config/db.js");
 const negotiationService = require("../../features/negotiation/negotiationService");
+const { evictThreadMemory } = require("../../features/negotiation/sellerAgentGraph");
 const { sendErrorResponse } = require("../../utils/errorResponse");
 require("dotenv").config();
 
@@ -271,6 +272,8 @@ exports.declineOffer = async function (req, res) {
       .from("negotiation_sessions")
       .update({ status: "REJECTED" })
       .eq("id", session_id);
+
+    await evictThreadMemory(session_id);
 
     return res.status(200).json({
       success: true,

@@ -383,8 +383,21 @@ const workflow = new StateGraph(NegotiationState)
 const memory = new MemorySaver();
 const sellerAgentApp = workflow.compile({ checkpointer: memory });
 
+
+// Evict a finished or expired session's LangGraph checkpoints from RAM.
+
+async function evictThreadMemory(sessionId) {
+  if (!sessionId) return;
+  try {
+    await memory.deleteThread(String(sessionId));
+  } catch (err) {
+    console.warn(`[MemorySaver] Failed to evict thread '${sessionId}':`, err.message);
+  }
+}
+
 module.exports = {
   sellerAgentApp,
+  evictThreadMemory,
   routeAfterWaterfall,
   routeAfterEvaluator,
   toolboxWaterfallNode,

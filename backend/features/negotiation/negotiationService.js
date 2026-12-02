@@ -6,7 +6,7 @@
 const crypto = require("crypto");
 const supabase = require("../../config/db");
 const { evaluatePreGuardrail } = require("../guardrails/preGuardrail");
-const { sellerAgentApp } = require("./sellerAgentGraph");
+const { sellerAgentApp, evictThreadMemory } = require("./sellerAgentGraph");
 const { createSettlementOrder } = require("../payments/paymentService");
 const sessionExpiryService = require("./sessionExpiryService");
 
@@ -225,6 +225,8 @@ class NegotiationService {
       unitPrice: agreedPrice,
     });
 
+    await evictThreadMemory(sessionId);
+
     return {
       session_id: sessionId,
       sku_code: sku.sku_code,
@@ -432,6 +434,8 @@ class NegotiationService {
         unitPrice: agreedPrice,
       });
 
+      await evictThreadMemory(sessionId);
+
       return {
         session_id: sessionId,
         sku_code: sku.sku_code,
@@ -458,6 +462,8 @@ class NegotiationService {
       if (expireError) {
         throw new Error(`Failed to mark session expired: ${expireError.message}`);
       }
+
+      await evictThreadMemory(sessionId);
 
       return {
         session_id: sessionId,
@@ -624,6 +630,8 @@ class NegotiationService {
         unitPrice: agreedPrice,
       });
 
+      await evictThreadMemory(sessionId);
+
       return {
         session_id: sessionId,
         sku_code: sku.sku_code,
@@ -648,6 +656,8 @@ class NegotiationService {
           responded_at: new Date().toISOString(),
         })
         .match({ session_id: sessionId, status: "PENDING" });
+
+      await evictThreadMemory(sessionId);
 
       return {
         session_id: sessionId,

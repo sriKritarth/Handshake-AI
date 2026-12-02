@@ -1,8 +1,9 @@
 const crypto = require("crypto");
 const supabase = require("../../config/db.js");
 const eventsController = require("../../controllers/events");
+const { evictThreadMemory } = require("./sellerAgentGraph");
 
-const DEFAULT_TIMEOUT_MS = Number(process.env.SESSION_EXPIRY_TIMEOUT_MS) || (24 * 60 * 60 * 1000); // 24 hours
+const DEFAULT_TIMEOUT_MS = Number(process.env.SESSION_EXPIRY_TIMEOUT_MS); // 24 hours
 
 
 function isSessionInactive(session, now = new Date(), timeoutMs = DEFAULT_TIMEOUT_MS) {
@@ -15,7 +16,7 @@ function isSessionInactive(session, now = new Date(), timeoutMs = DEFAULT_TIMEOU
     return false;
   }
 
-  const timestamp = session.updated_at || session.created_at;
+  const timestamp =  session.updated_at;
   if (!timestamp) {
     return false;
   }
@@ -25,7 +26,7 @@ function isSessionInactive(session, now = new Date(), timeoutMs = DEFAULT_TIMEOU
     return false;
   }
 
-  const currentTime = now instanceof Date ? now.getTime() : new Date(now).getTime();
+  const currentTime = now.getTime();
   if (isNaN(currentTime)) {
     return false;
   }
@@ -87,6 +88,8 @@ async function expireSession({
       },
     });
   }
+
+  await evictThreadMemory(sessionId);
 
   return {
     session_id: sessionId,
