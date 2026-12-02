@@ -365,7 +365,15 @@ class NegotiationService {
         lastSellerPrice,
         messages: sortedEvents,
       },
-      { configurable: { thread_id: sessionId } }
+      {
+        configurable: { thread_id: sessionId },
+        runName: "negotiation-turn",
+        metadata: {
+          session_id: sessionId,
+          round: nextRound,
+          sku_code: sku?.sku_code,
+        },
+      }
     );
 
     const { sellerDecision: finalDecision, status: graphStatus } = graphState;

@@ -1,19 +1,32 @@
 /**
- * Groq LLM Seller Agent Service
+ * Groq LLM Seller Agent Service (LangChain ChatGroq + LangSmith Tracing)
  * Feature: Autonomous Negotiation
  */
 
-const Groq = require("groq-sdk");
+const { ChatGroq } = require("@langchain/groq");
 require("dotenv").config();
 
-
-let groqClient = null;
-
-function getGroqClient() {
-  if (!groqClient && process.env.GROQ_API_KEY) {
-    groqClient = new Groq({ apiKey: process.env.GROQ_API_KEY });
+function createChatGroqModel(model, temperature = 0.3) {
+  if (!process.env.GROQ_API_KEY || !model) {
+    return null;
   }
-  return groqClient;
+  return new ChatGroq({
+    apiKey: process.env.GROQ_API_KEY,
+    model,
+    temperature,
+  });
+}
+
+function buildGroqChainWithFallback(models, temperature = 0.3) {
+  const uniqueModels = [...new Set(models.filter(Boolean))];
+  const instances = uniqueModels.map((m) => createChatGroqModel(m, temperature)).filter(Boolean);
+  if (instances.length === 0) {
+    return null;
+  }
+  if (instances.length === 1) {
+    return instances[0];
+  }
+  return instances[0].withFallbacks(instances.slice(1));
 }
 
 function parseCurrencyNumber(val, fallback = 0) {
@@ -203,31 +216,30 @@ ${JSON.stringify({
 }
 
 
-async function callGroqWithFallback(client, messages) {
+async function callGroqWithFallback(messages) {
   const primary = process.env.GROQ_MODEL;
   const fallback = process.env.GROQ_FALLBACK_MODEL;
+  const chain = buildGroqChainWithFallback([primary, fallback], 0.3);
+
+  if (!chain) {
+    return null;
+  }
 
   try {
-    return await client.chat.completions.create({
-      messages,
-      model: primary,
-      temperature: 0.3,
+    const aiMessage = await chain.invoke(messages, {
       response_format: { type: "json_object" },
+      runName: "seller-generator-groq",
+      max_completion_tokens : 450,
     });
-  } catch (primaryErr) {
-    console.warn(`Primary model '${primary}' failed (${primaryErr.status || primaryErr.message}), switching to '${fallback}'`);
-
-    try {
-      return await client.chat.completions.create({
-        messages,
-        model: fallback,
-        temperature: 0.3,
-        response_format: { type: "json_object" },
-      });
-    } catch (fallbackErr) {
-      console.error(`Fallback model '${fallback}' also failed:`, fallbackErr.status || fallbackErr.message);
-      return null;
-    }
+    return typeof aiMessage?.content === "string"
+      ? aiMessage.content
+      : JSON.stringify(aiMessage?.content || {});
+  } catch (err) {
+    console.error(
+      `Groq primary ('${primary}') and fallback ('${fallback}') failed:`,
+      err.status || err.message
+    );
+    return null;
   }
 }
 
@@ -244,7 +256,7 @@ async function getSellerDecision({
   evaluatorFeedback = "",
   previousDraft = null,
 }) {
-  const client = getGroqClient();
+  const hasApiKey = Boolean(process.env.GROQ_API_KEY);
 
   const systemPrompt = buildSystemPrompt(catalogSku, pricingPolicy);
   const userPrompt = buildUserPrompt({
@@ -268,26 +280,24 @@ async function getSellerDecision({
   );
 
   // If no Groq API key is set, use deterministic commercial fallback
-  if (!client) {
+  if (!hasApiKey) {
     console.error("GROQ_API_KEY is not configured. Using deterministic fallback.");
     const err = new Error("Negotiation service is temporarily unavailable.");
     err.statusCode = 429;
     throw err;
   }
 
-
   try {
-    const completion = await callGroqWithFallback(client, [
+    const rawContent = await callGroqWithFallback([
       { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },
     ]);
 
-    if (!completion) {
+    if (!rawContent) {
       throw new Error("AI Agent reached its capacity");
     }
 
-    const rawContent = completion.choices[0]?.message?.content || "{}";
-    const parsed = JSON.parse(rawContent);
+    const parsed = JSON.parse(rawContent || "{}");
 
     const cleanCounterPrice = parseCurrencyNumber(parsed.counter_price, marginFloor);
     const cleanCounterQty = parsed.counter_quantity ? Math.round(parseCurrencyNumber(parsed.counter_quantity, 1)) : null;
@@ -317,44 +327,173 @@ async function getSellerDecision({
   }
 }
 
+function deterministicEvaluateDraft({ draftDecision = {}, buyerOffer = {}, currentRound = 1, offerHistory = [] }) {
+  const justification = String(draftDecision?.justification || "").trim();
+  const counterPrice = Number(draftDecision?.counter_price);
+  const counterQty =
+    draftDecision?.counter_quantity != null ? Number(draftDecision.counter_quantity) : null;
+  const shouldAccept = Boolean(draftDecision?.should_accept);
+
+  // 1. Basic validity & length check
+  if (!justification || justification.length < 12 || isNaN(counterPrice) || counterPrice <= 0) {
+    return {
+      status: "FAIL",
+      feedback: "Justification is missing or counter_price is invalid. Provide a valid integer price and 2-3 persuasive sentences.",
+    };
+  }
+
+  const sentenceCount = justification
+    .split(/[.!?]+/)
+    .map((s) => s.trim())
+    .filter(Boolean).length;
+  if (sentenceCount > 4) {
+    return {
+      status: "FAIL",
+      feedback: "Justification is too long. Keep it concise at 2-3 sentences maximum.",
+    };
+  }
+
+  // 2. Confidentiality & raw math check
+  const confidentialPattern =
+    /\b(floor[\s_-]?price|cost[\s_-]?price|margin[\s_-]?floor|internal[\s_-]?margin|warehouse[\s_-]?stock|profit[\s_-]?margin)\b/i;
+  const rawMathPattern = /\d+\s*[-+*/]\s*\d+\s*=|\bgap\s*percentage\b/i;
+  if (confidentialPattern.test(justification) || rawMathPattern.test(justification)) {
+    return {
+      status: "FAIL",
+      feedback: "Remove confidential internal pricing, margin, stock references, or raw math from justification.",
+    };
+  }
+
+  // 3. Buyer reneging guard
+  const priorBuyerEvents = (Array.isArray(offerHistory) ? offerHistory : [])
+    .filter(
+      (h) =>
+        String(h?.sender || "").toUpperCase() === "BUYER" &&
+        Number(h?.round_number || 0) < Number(currentRound || 1)
+    )
+    .sort((a, b) => Number(a.round_number || 0) - Number(b.round_number || 0));
+
+  if (priorBuyerEvents.length > 0) {
+    const prevBuyer = priorBuyerEvents[priorBuyerEvents.length - 1];
+    const prevPrice = Number(prevBuyer?.proposed_price || 0);
+    const prevQty = Number(prevBuyer?.quantity || buyerOffer?.quantity || 1);
+    const currPrice = Number(buyerOffer?.offered_price || 0);
+    const currQty = Number(buyerOffer?.quantity || 1);
+
+    if (prevPrice > 0 && currPrice < prevPrice && currQty <= prevQty && shouldAccept) {
+      return {
+        status: "FAIL",
+        feedback: "Buyer lowered their offer without increasing quantity; should_accept must be false.",
+      };
+    }
+  }
+
+  // 4. Text-to-JSON consistency check
+  const currencyRegex = /(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d+)?)/gi;
+  const quotedPrices = [];
+  let match;
+  while ((match = currencyRegex.exec(justification)) !== null) {
+    const numeric = Math.round(Number(String(match[1]).replace(/,/g, "")));
+    if (!isNaN(numeric) && numeric > 0) {
+      quotedPrices.push(numeric);
+    }
+  }
+
+  const roundedCounter = Math.round(counterPrice);
+  const roundedBuyerOffer = Math.round(Number(buyerOffer?.offered_price || 0));
+
+  if (quotedPrices.length > 0) {
+    const matchesCounter = quotedPrices.includes(roundedCounter);
+    const matchesAcceptedOffer = shouldAccept && roundedBuyerOffer > 0 && quotedPrices.includes(roundedBuyerOffer);
+    if (!matchesCounter && !matchesAcceptedOffer) {
+      return {
+        status: "FAIL",
+        feedback: `Justification mentions ₹${quotedPrices[0]}, which does not match counter_price (₹${roundedCounter}). Update justification to match.`,
+      };
+    }
+  } else {
+    // No explicit currency figure found in text; let LLM evaluator verify semantics
+    return { status: "BORDERLINE" };
+  }
+
+  if (counterQty != null && !isNaN(counterQty) && counterQty > 0) {
+    const qtyRegex = /(\d+)\s*(?:units?|items?|pcs|pieces)\b/gi;
+    const quotedQtys = [];
+    let qMatch;
+    while ((qMatch = qtyRegex.exec(justification)) !== null) {
+      const qNum = Number(qMatch[1]);
+      if (!isNaN(qNum) && qNum > 0) {
+        quotedQtys.push(qNum);
+      }
+    }
+    if (quotedQtys.length > 0 && !quotedQtys.includes(Math.round(counterQty))) {
+      return {
+        status: "FAIL",
+        feedback: `Justification quantity (${quotedQtys[0]}) does not match counter_quantity (${Math.round(counterQty)}).`,
+      };
+    }
+  }
+
+  return { status: "PASS", feedback: "Approved" };
+}
+
 async function evaluateSellerDraft({ draftDecision, buyerOffer, currentRound, offerHistory = [] }) {
-  const client = getGroqClient();
-  if (!client) {
+  // Hybrid Evaluator Step 1: Deterministic JS pre-check (<1ms, 0 LLM tokens)
+  const fastCheck = deterministicEvaluateDraft({
+    draftDecision,
+    buyerOffer,
+    currentRound,
+    offerHistory,
+  });
+
+  if (fastCheck.status === "PASS") {
+    return { verdict: "PASS", feedback: fastCheck.feedback };
+  }
+  if (fastCheck.status === "FAIL") {
+    return { verdict: "FAIL", feedback: fastCheck.feedback };
+  }
+
+  // Hybrid Evaluator Step 2: Borderline fallback to LLM Evaluator
+  if (!process.env.GROQ_API_KEY) {
     console.error("[EVALUATOR_ERROR] Groq client unavailable: GROQ_API_KEY missing or invalid.");
     const err = new Error("Negotiation service is temporarily unavailable.");
     err.statusCode = 429;
     throw err;
   }
 
-  const evalModels = [
-    process.env.GROQ_EVALUATOR_MODEL,
-    "llama-3.1-8b-instant",
-  ].filter(Boolean);
+  const evalChain = buildGroqChainWithFallback(
+    [process.env.GROQ_EVALUATOR_MODEL, "llama-3.1-8b-instant"],
+    0.1
+  );
+
+  if (!evalChain) {
+    return { verdict: "FAIL", feedback: "Not - Approved" };
+  }
 
   const evalMessages = [
     { role: "system", content: EVALUATOR_SYSTEM_PROMPT },
     { role: "user", content: buildEvaluatorPrompt({ draftDecision, buyerOffer, currentRound, offerHistory }) },
   ];
 
-  for (const model of evalModels) {
-    try {
-      const completion = await client.chat.completions.create({
-        messages: evalMessages,
-        model,
-        temperature: 0.1,
-        response_format: { type: "json_object" },
-      });
+  try {
+    const aiMessage = await evalChain.invoke(evalMessages, {
+      response_format: { type: "json_object" },
+      runName: "seller-evaluator-groq",
+      max_completion_tokens : 100,
+    });
 
-      const raw = completion.choices[0]?.message?.content || "{}";
-      const parsed = JSON.parse(raw);
-      const verdict = String(parsed.verdict || "FAIL").toUpperCase() === "FAIL" ? "FAIL" : "PASS";
-      return {
-        verdict,
-        feedback: String(parsed.feedback || "fail"),
-      };
-    } catch (err) {
-      console.warn(`[EVALUATOR] Model '${model}' failed:`, err.status || err.message);
-    }
+    const raw =
+      typeof aiMessage?.content === "string"
+        ? aiMessage.content
+        : JSON.stringify(aiMessage?.content || {});
+    const parsed = JSON.parse(raw || "{}");
+    const verdict = String(parsed.verdict || "FAIL").toUpperCase() === "FAIL" ? "FAIL" : "PASS";
+    return {
+      verdict,
+      feedback: String(parsed.feedback || "fail"),
+    };
+  } catch (err) {
+    console.warn("[EVALUATOR] Evaluation chain failed:", err.status || err.message);
   }
 
   return { verdict: "FAIL", feedback: "Not - Approved" };
