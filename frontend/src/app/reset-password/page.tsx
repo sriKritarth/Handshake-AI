@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import styles from './reset-password.module.css';
 import { apiClient } from '../../api/client';
+import { PasswordInput } from '../../components/PasswordInput';
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -146,8 +147,7 @@ function ResetPasswordForm() {
 
             <div className={styles.fieldGroup}>
               <label className={styles.label}>New Password</label>
-              <input
-                type="password"
+              <PasswordInput
                 className={styles.input}
                 required
                 value={newPassword}
@@ -161,8 +161,7 @@ function ResetPasswordForm() {
 
             <div className={styles.fieldGroup}>
               <label className={styles.label}>Confirm New Password</label>
-              <input
-                type="password"
+              <PasswordInput
                 className={styles.input}
                 required
                 value={confirmPassword}

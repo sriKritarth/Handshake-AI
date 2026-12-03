@@ -1,9 +1,18 @@
+.stickyBar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: rgba(247, 246, 242, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+
 .header {
+  position: relative;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 24px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
 }
 
 .brand {
@@ -145,18 +154,233 @@
   color: var(--ink);
 }
 
+.authGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .authBtn {
   background: none;
   border: 1px solid var(--line);
-  padding: 8px 16px;
+  padding: 8px 14px;
   border-radius: var(--radius);
   font-size: 13px;
   font-weight: 600;
+  color: var(--ink);
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
 }
 
 .authBtn:hover {
   border-color: var(--ink);
   background: var(--paper-card);
+}
+
+.signupBtn {
+  background: var(--green);
+  color: var(--paper);
+  border: 1px solid var(--green);
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.signupBtn:hover {
+  background: var(--green-hover);
+  border-color: var(--green-hover);
+}
+
+.menuWrap {
+  position: relative;
+}
+
+.menuBtn {
+  position: relative;
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.menuCartDot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--green);
+  color: var(--paper);
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--paper);
+}
+
+.menuSectionTitle {
+  padding: 6px 12px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.menuSubItem {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px 8px 20px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background 0.12s ease;
+}
+
+.menuSubItem:hover {
+  background: var(--accent-soft);
+}
+
+.menuBtn:hover {
+  border-color: var(--green);
+  background: var(--accent-soft);
+}
+
+.menuBtn svg {
+  width: 18px;
+  height: 18px;
+  stroke: var(--ink);
+  stroke-width: 2;
+  fill: none;
+}
+
+.menuDropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 260px;
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.12);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 80;
+  animation: menuDrop 0.16s ease-out;
+}
+
+.menuProfile {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fafaf8;
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.menuUserInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.menuUserName {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menuDivider {
+  height: 1px;
+  background: var(--line);
+  margin: 4px 0;
+}
+
+.menuItem {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  text-decoration: none;
+  transition: background 0.12s ease;
+}
+
+.menuItem:hover {
+  background: var(--accent-soft);
+}
+
+.menuCount {
+  background: var(--green);
+  color: var(--paper);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.mobileNavSection {
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+}
+
+@keyframes menuDrop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 768px) {
+  .nav {
+    display: none;
+  }
+  .mobileNavSection {
+    display: flex;
+  }
+  .tools {
+    gap: 10px;
+  }
+  .brand {
+    font-size: 20px;
+  }
 }

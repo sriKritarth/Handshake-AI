@@ -3,9 +3,9 @@ import '../styles/globals.css';
 import { Providers } from './providers';
 
 export const metadata: Metadata = {
-  title: 'Handshake AI · Wholesale Negotiation Exchange',
+  title: 'Handshake AI · Wholesale Marketplace',
   description:
-    'Curated wholesale inventory with live supplier bargaining, instant discounts, and verified items.',
+    'Curated wholesale inventory with direct supplier pricing, bulk discounts, and instant checkout.',
 };
 
 export default function RootLayout({

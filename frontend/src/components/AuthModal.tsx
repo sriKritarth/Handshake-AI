@@ -3,6 +3,7 @@
 import React, { useState, useEffect, type FormEvent } from 'react';
 import styles from './AuthModal.module.css';
 import { useAuth } from '../context/AuthContext';
+import { PasswordInput } from './PasswordInput';
 
 export type AuthMode = 'login' | 'signup' | 'forgot' | 'reset';
 
@@ -264,8 +265,7 @@ export function AuthModal({
           {(mode === 'login' || mode === 'signup') && (
             <div className={styles.fieldGroup}>
               <label className={styles.label}>Password</label>
-              <input
-                type="password"
+              <PasswordInput
                 className={styles.input}
                 required
                 value={password}
@@ -281,8 +281,7 @@ export function AuthModal({
           {mode === 'signup' && (
             <div className={styles.fieldGroup}>
               <label className={styles.label}>Confirm password</label>
-              <input
-                type="password"
+              <PasswordInput
                 className={styles.input}
                 required
                 value={confirmPassword}
@@ -312,8 +311,7 @@ export function AuthModal({
 
               <div className={styles.fieldGroup}>
                 <label className={styles.label}>New password</label>
-                <input
-                  type="password"
+                <PasswordInput
                   className={styles.input}
                   required
                   value={newPassword}
@@ -327,8 +325,7 @@ export function AuthModal({
 
               <div className={styles.fieldGroup}>
                 <label className={styles.label}>Confirm new password</label>
-                <input
-                  type="password"
+                <PasswordInput
                   className={styles.input}
                   required
                   value={confirmPassword}

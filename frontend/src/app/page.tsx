@@ -7,22 +7,22 @@ import { Hero } from '../components/Hero';
 import { CatalogSection } from '../components/CatalogSection';
 import { ProductDetailDialog } from '../components/ProductDetailDialog';
 import { NegotiationDialog } from '../components/NegotiationDialog';
-import { OffersDrawer } from '../components/OffersDrawer';
 import { CartDrawer } from '../components/CartDrawer';
 import { AuthModal, type AuthMode } from '../components/AuthModal';
 import { Footer } from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
 import { initializeNegotiationSession } from '../api/negotiation';
 import type { CatalogSku } from '../api/schemas';
 
 function HomeContent() {
   const searchParams = useSearchParams();
   const { isAuthenticated } = useAuth();
+  const { notify, toastMessage } = useCart();
 
   const [selectedProduct, setSelectedProduct] = useState<CatalogSku | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthMode>('login');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Negotiation session state
   const [negotiationDialogOpen, setNegotiationDialogOpen] = useState(false);
@@ -31,8 +31,7 @@ function HomeContent() {
   const [negotiationQuantity, setNegotiationQuantity] = useState(1);
   const [isSessionInitializing, setIsSessionInitializing] = useState(false);
 
-  // Offers & Cart drawer state
-  const [offersDrawerOpen, setOffersDrawerOpen] = useState(false);
+  // Cart drawer state
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -65,13 +64,6 @@ function HomeContent() {
     }
   }, [isAuthenticated]);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage((current) => (current === msg ? null : current));
-    }, 3500);
-  };
-
   const handleSearchFocus = () => {
     if (searchInputRef.current) {
       searchInputRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -102,12 +94,12 @@ function HomeContent() {
 
       setAuthModalMode('login');
       setAuthModalOpen(true);
-      showToast('Please sign in to make a price offer.');
+      notify('Please sign in to make a price offer.');
       return;
     }
 
     setIsSessionInitializing(true);
-    showToast(`Starting negotiation for ${product.name}...`);
+    notify(`Starting negotiation for ${product.name}...`);
 
     try {
       const res = await initializeNegotiationSession(product.sku_code, quantity);
@@ -116,31 +108,14 @@ function HomeContent() {
       setNegotiationSessionId(res.session_id);
       setNegotiationDialogOpen(true);
     } catch (err: any) {
-      showToast(err.message || 'Could not start negotiation.');
+      notify(err.message || 'Could not start negotiation.');
     } finally {
       setIsSessionInitializing(false);
     }
   };
 
-  const handleResumeSession = (sessionId: string, skuCode: string) => {
-    setNegotiationSessionId(sessionId);
-    // If we have selected product or match sku, use it, else synthesize placeholder
-    const matchedProduct = selectedProduct?.sku_code === skuCode ? selectedProduct : {
-      sku_code: skuCode,
-      name: 'Curated Wholesale Item',
-      base_price: 0,
-      description: '',
-      inventory_count: 50,
-      is_active: true,
-      category: 'Wholesale',
-    };
-
-    setNegotiationProduct(matchedProduct as CatalogSku);
-    setNegotiationDialogOpen(true);
-  };
-
   const handleAddedToCart = (productName: string) => {
-    showToast(`Added ${productName} to your cart.`);
+    notify(`Added ${productName} to your cart.`);
   };
 
   return (
@@ -151,7 +126,10 @@ function HomeContent() {
           setAuthModalMode('login');
           setAuthModalOpen(true);
         }}
-        onOpenOffers={() => setOffersDrawerOpen(true)}
+        onOpenSignup={() => {
+          setAuthModalMode('signup');
+          setAuthModalOpen(true);
+        }}
         onSearchFocus={handleSearchFocus}
       />
 
@@ -191,13 +169,6 @@ function HomeContent() {
           setAuthModalMode('login');
           setAuthModalOpen(true);
         }}
-      />
-
-      {/* Buyer Offers Drawer (Task 2) */}
-      <OffersDrawer
-        isOpen={offersDrawerOpen}
-        onClose={() => setOffersDrawerOpen(false)}
-        onResumeSession={handleResumeSession}
       />
 
       {/* Cart Drawer */}

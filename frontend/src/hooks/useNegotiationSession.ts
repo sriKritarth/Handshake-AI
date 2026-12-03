@@ -355,8 +355,11 @@ export function useNegotiationSession(initialSessionId: string | null = null) {
   /**
    * Task 6: Accept Offer & Checkout Handoff
    */
-  const acceptDeal = async (product: CatalogSku, onAccepted?: () => void) => {
-    if (!sessionId || isBusy) return;
+  const acceptDeal = async (
+    product: CatalogSku,
+    onAccepted?: (checkoutUrl?: string | null) => void
+  ): Promise<string | null> => {
+    if (!sessionId || isBusy) return null;
 
     setIsBusy(true);
     setErrorText(null);
@@ -370,6 +373,12 @@ export function useNegotiationSession(initialSessionId: string | null = null) {
       const unitPrice = res.finalPrice || currentQuote?.unitPrice || product.base_price;
       const quantity = currentQuote?.quantity || session?.quantity || 1;
 
+      setCurrentQuote({
+        unitPrice,
+        quantity,
+        accepted: true,
+      });
+
       addDeal({
         sessionId,
         skuCode: product.sku_code,
@@ -380,17 +389,14 @@ export function useNegotiationSession(initialSessionId: string | null = null) {
         imageUrl: product.secure_url || product.Image_url || product.image_url,
       });
 
+      appendMessage('SYSTEM', `Deal confirmed at ₹${unitPrice} per unit.`);
       closeStream();
-      if (nextCheckoutUrl) {
-        notify('Deal confirmed! Redirecting to checkout...');
-        window.location.href = nextCheckoutUrl;
-        return;
-      }
-
-      notify('Deal confirmed! Added to your bag at the agreed price.');
-      if (onAccepted) onAccepted();
+      notify('Deal confirmed! Preparing secure checkout...');
+      if (onAccepted) onAccepted(nextCheckoutUrl);
+      return nextCheckoutUrl;
     } catch (err: any) {
       setErrorText(err.message || 'Unable to confirm this deal.');
+      return null;
     } finally {
       setIsBusy(false);
     }

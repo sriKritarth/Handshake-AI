@@ -31,6 +31,11 @@ export function NegotiationDialog({
   const [buyerMessage, setBuyerMessage] = useState<string>('');
   const [quantity, setQuantity] = useState<number>(initialQuantity);
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
+  const [a2aNotice, setA2aNotice] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<'accept' | 'decline' | null>(null);
+  const [bridgeUrl, setBridgeUrl] = useState<string | null>(null);
+  const [bridgeSecondsLeft, setBridgeSecondsLeft] = useState<number>(8);
+  const enableA2aV2 = process.env.NEXT_PUBLIC_ENABLE_A2A === 'true';
 
   const {
     session,
@@ -56,11 +61,34 @@ export function NegotiationDialog({
   // Hydrate session or reset form on open
   useEffect(() => {
     if (isOpen && sessionId) {
+      setBridgeUrl(null);
+      setPendingAction(null);
       hydrate(sessionId);
     } else {
+      setBridgeUrl(null);
+      setPendingAction(null);
       closeStream();
     }
   }, [isOpen, sessionId, hydrate, closeStream]);
+
+  // Smooth 8-second Confirmation Bridge countdown after deal is accepted
+  useEffect(() => {
+    if (!bridgeUrl) return;
+    setBridgeSecondsLeft(8);
+
+    const interval = setInterval(() => {
+      setBridgeSecondsLeft((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+
+    const timer = setTimeout(() => {
+      window.location.href = bridgeUrl;
+    }, 8000);
+
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timer);
+    };
+  }, [bridgeUrl]);
 
   // Set initial suggested offer price once when dialog opens or product changes
   useEffect(() => {
@@ -123,29 +151,49 @@ export function NegotiationDialog({
   };
 
   const handleAccept = async () => {
-    if (!product) return;
+    if (!product || isBusy) return;
     if (isAgreed && checkoutUrl) {
-      window.location.href = checkoutUrl;
+      setBridgeUrl(checkoutUrl);
       return;
     }
-    await acceptDeal(product, () => {
-      onClose();
-      if (onProceedToCheckout) {
+    setPendingAction('accept');
+    try {
+      const nextUrl = await acceptDeal(product);
+      if (nextUrl) {
+        setBridgeUrl(nextUrl);
+      } else if (onProceedToCheckout) {
+        onClose();
         onProceedToCheckout();
       }
-    });
+    } finally {
+      setPendingAction(null);
+    }
   };
 
   const handleDecline = async () => {
-    await declineOffer();
+    if (isBusy) return;
+    setPendingAction('decline');
+    try {
+      await declineOffer();
+    } finally {
+      setPendingAction(null);
+    }
   };
 
   const handleSuggest = async () => {
+    if (!enableA2aV2) {
+      setA2aNotice('Suggest Best Price is coming soon in v2.');
+      return;
+    }
     const target = offerPrice ? Number(offerPrice) : undefined;
     await suggestBestPrice(target);
   };
 
   const handleAutoRun = async () => {
+    if (!enableA2aV2) {
+      setA2aNotice('Auto-Negotiate is coming soon in v2.');
+      return;
+    }
     const target = offerPrice ? Number(offerPrice) : undefined;
     await autoNegotiate(target);
   };
@@ -316,7 +364,7 @@ export function NegotiationDialog({
                     onClick={handleDecline}
                     disabled={isBusy}
                   >
-                    Decline & Walk Away
+                    {pendingAction === 'decline' ? 'Ending...' : 'Decline & Walk Away'}
                   </button>
                 )}
                 <button
@@ -325,7 +373,11 @@ export function NegotiationDialog({
                   onClick={handleAccept}
                   disabled={isBusy}
                 >
-                  {isAgreed ? 'Pay Now ↗' : 'Accept Deal ↗'}
+                  {pendingAction === 'accept'
+                    ? 'Confirming deal...'
+                    : isAgreed
+                    ? 'Pay Now ↗'
+                    : 'Accept Deal ↗'}
                 </button>
               </div>
             </div>
@@ -340,23 +392,33 @@ export function NegotiationDialog({
               <div className={styles.quickActions}>
                 <button
                   type="button"
-                  className={styles.actionPill}
+                  className={`${styles.actionPill} ${!enableA2aV2 ? styles.actionPillLocked : ''}`}
                   onClick={handleSuggest}
-                  disabled={isBusy}
-                  title="Evaluation from shopping assistant"
+                  disabled={enableA2aV2 ? isBusy : false}
+                  aria-disabled={!enableA2aV2}
+                  title={enableA2aV2 ? 'Evaluation from shopping assistant' : 'Coming soon in v2'}
                 >
-                  ⚡ Suggest Best Price
+                  <span>{enableA2aV2 ? '⚡' : '🔒'} Suggest Best Price</span>
+                  {!enableA2aV2 && <span className={styles.v2Tag}>v2</span>}
                 </button>
                 <button
                   type="button"
-                  className={styles.actionPill}
+                  className={`${styles.actionPill} ${!enableA2aV2 ? styles.actionPillLocked : ''}`}
                   onClick={handleAutoRun}
-                  disabled={isBusy}
-                  title="Multi-round autonomous bargaining"
+                  disabled={enableA2aV2 ? isBusy : false}
+                  aria-disabled={!enableA2aV2}
+                  title={enableA2aV2 ? 'Multi-round autonomous bargaining' : 'Coming soon in v2'}
                 >
-                  ⚡ Auto-Negotiate
+                  <span>{enableA2aV2 ? '⚡' : '🔒'} Auto-Negotiate</span>
+                  {!enableA2aV2 && <span className={styles.v2Tag}>v2</span>}
                 </button>
               </div>
+
+              {a2aNotice && (
+                <div className={styles.a2aNotice} role="status">
+                  {a2aNotice}
+                </div>
+              )}
 
               {/* Offer Form */}
               <form className={styles.inputForm} onSubmit={handlePropose}>
@@ -417,6 +479,40 @@ export function NegotiationDialog({
                 </div>
               </form>
             </>
+          ) : bridgeUrl ? (
+            <div className={styles.bridgeCard} role="status" aria-live="polite">
+              <div className={styles.bridgeHeader}>
+                <span className={styles.bridgeCheck}>✓</span>
+                <div>
+                  <div className={styles.bridgeTitle}>
+                    Deal Confirmed at {formatPrice(currentUnitPrice)}/unit
+                  </div>
+                  <div className={styles.bridgeSubtitle}>
+                    <span>
+                      Redirecting to secure Razorpay checkout in {bridgeSecondsLeft}s...
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className={styles.bridgeActions}>
+                <button
+                  type="button"
+                  className={styles.bridgePayBtn}
+                  onClick={() => {
+                    window.location.href = bridgeUrl;
+                  }}
+                >
+                  Continue to Razorpay ↗
+                </button>
+                <button
+                  type="button"
+                  className={styles.bridgeLaterBtn}
+                  onClick={() => setBridgeUrl(null)}
+                >
+                  Pay Later
+                </button>
+              </div>
+            </div>
           ) : (
             <div className={styles.concludedNotice}>
               {status === 'AGREED'

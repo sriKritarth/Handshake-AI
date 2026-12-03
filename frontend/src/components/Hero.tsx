@@ -5,12 +5,12 @@ export function Hero() {
     <div className="wrap">
       <section className={styles.hero} aria-labelledby="hero-title">
         <div>
-          <span className={styles.eyebrow}>Good objects. Better everyday.</span>
+          <span className={styles.eyebrow}>Direct Wholesale Marketplace</span>
           <h1 id="hero-title" className={styles.title}>
-            Considered wholesale for <em>focused</em> living.
+            Wholesale pricing, <em>direct</em> from suppliers.
           </h1>
           <p className={styles.desc}>
-            Direct from verified suppliers. Transparent wholesale pricing on bulk orders.
+            Verified B2B catalog with transparent bulk rates and fast checkout.
           </p>
 
           <div className={styles.actions}>
