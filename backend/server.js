@@ -5,6 +5,8 @@ const fileUpload = require("express-fileupload")
 
 const app = express()
 
+app.set("trust proxy" , 1);
+
 const port = process.env.PORT
 
 //middleware

@@ -4,13 +4,14 @@ const { rateLimit } = require("express-rate-limit")
 const auth_limiter = rateLimit({
 
     windowMs: 15 * 60 * 1000, // 15 minutes
-    limit: 5, // Limit each IP to 5 requests per windowMs
+    limit: 10, // Limit each IP to 5 requests per windowMs
     message: {
         status: 429,
         message: 'Too many login attempts. Please try again after 15 minutes.'
     },
     standardHeaders: 'draft-8',
-    legacyHeaders: false
+    legacyHeaders: false,
+    skipSuccessfulRequests : true
 
 });
 
@@ -23,6 +24,7 @@ const api_limiter = rateLimit({
     },
     standardHeaders: 'draft-8',
     legacyHeaders: false,
+    skipSuccessfulRequests:true
 
 });
 
@@ -35,6 +37,7 @@ const auto_negotiate = rateLimit({
     },
     standardHeaders: 'draft-8',
     legacyHeaders: false,
+    skipSuccessfulRequests:true
 
 });
 
