@@ -155,8 +155,9 @@ exports.renderCheckoutPage = async function (req, res) {
             rzpOrder = { razorpay_order_id: settlement.order_id };
         }
 
-        const templatePath = path.resolve(__dirname, "../../../templates/checkout.html");
+        const templatePath = path.resolve(__dirname, "../../templates/checkout.html");
         let html = fs.readFileSync(templatePath, "utf-8");
+        const frontendUrl = process.env.FRONTEND_URL;
 
         const replacements = {
             session_id: escapeHtml(session.id),
@@ -168,7 +169,8 @@ exports.renderCheckoutPage = async function (req, res) {
             amount: amount.toFixed(2),
             amount_paise: amountPaise,
             currency: "INR",
-            key_id: escapeHtml(keyId)
+            key_id: escapeHtml(keyId),
+            frontend_url: escapeHtml(frontendUrl)
         };
 
         for (const [k, v] of Object.entries(replacements)) {
