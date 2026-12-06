@@ -3,7 +3,6 @@
 import React, { useState, useEffect, type FormEvent } from 'react';
 import styles from './AuthModal.module.css';
 import { useAuth } from '../context/AuthContext';
-import { useOptionalCart } from '../context/CartContext';
 import { PasswordInput } from './PasswordInput';
 import { Spinner } from './Spinner';
 
@@ -37,7 +36,6 @@ export function AuthModal({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const { login, signup, forgotPassword, resetPassword } = useAuth();
-  const cartCtx = useOptionalCart();
 
   const resetFormState = () => {
     setPassword('');
@@ -88,7 +86,6 @@ export function AuthModal({
           throw new Error('Please enter your correct email or password.');
         }
         await login(email.trim(), password);
-        cartCtx?.notify('Welcome back, you are signed in!');
         handleClose();
       } else if (mode === 'signup') {
         if (!firstName.trim() || !lastName.trim()) {
@@ -105,7 +102,6 @@ export function AuthModal({
           confirm_password: confirmPassword,
           role,
         });
-        cartCtx?.notify('Account created, welcome to Handshake AI!');
         handleClose();
       } else if (mode === 'forgot') {
         const res = await forgotPassword(email.trim());
