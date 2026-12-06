@@ -6,6 +6,7 @@ import Link from 'next/link';
 import styles from './reset-password.module.css';
 import { apiClient } from '../../api/client';
 import { PasswordInput } from '../../components/PasswordInput';
+import { Spinner } from '../../components/Spinner';
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -226,7 +227,14 @@ function ResetPasswordForm() {
               className={styles.submitBtn}
               disabled={loading || !isFormValid}
             >
-              {loading ? 'Saving new password...' : 'Save new password'}
+              {loading ? (
+                <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                  <Spinner size="sm" />
+                  <span>Saving new password...</span>
+                </span>
+              ) : (
+                'Save new password'
+              )}
             </button>
 
             <button
@@ -258,7 +266,8 @@ export default function ResetPasswordPage() {
       <main className={styles.mainContent}>
         <Suspense
           fallback={
-            <div className={styles.card} style={{ textAlign: 'center', padding: '60px 20px' }}>
+            <div className={styles.card} style={{ textAlign: 'center', padding: '60px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+              <Spinner size="md" />
               <p style={{ color: 'var(--muted)', fontSize: '14px' }}>Loading...</p>
             </div>
           }

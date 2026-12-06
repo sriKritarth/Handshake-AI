@@ -6,6 +6,7 @@ import { useNegotiationSession } from '../hooks/useNegotiationSession';
 import { formatPrice } from '../api/client';
 import type { CatalogSku } from '../api/schemas';
 import { useAuth } from '../context/AuthContext';
+import { Spinner } from './Spinner';
 
 export interface NegotiationDialogProps {
   isOpen: boolean;
@@ -364,7 +365,14 @@ export function NegotiationDialog({
                     onClick={handleDecline}
                     disabled={isBusy}
                   >
-                    {pendingAction === 'decline' ? 'Ending...' : 'Decline & Walk Away'}
+                    {pendingAction === 'decline' ? (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <Spinner size="sm" />
+                        <span>Ending...</span>
+                      </span>
+                    ) : (
+                      'Decline & Walk Away'
+                    )}
                   </button>
                 )}
                 <button
@@ -373,11 +381,16 @@ export function NegotiationDialog({
                   onClick={handleAccept}
                   disabled={isBusy}
                 >
-                  {pendingAction === 'accept'
-                    ? 'Confirming deal...'
-                    : isAgreed
-                    ? 'Pay Now ↗'
-                    : 'Accept Deal ↗'}
+                  {pendingAction === 'accept' ? (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <Spinner size="sm" />
+                      <span>Confirming deal...</span>
+                    </span>
+                  ) : isAgreed ? (
+                    'Pay Now ↗'
+                  ) : (
+                    'Accept Deal ↗'
+                  )}
                 </button>
               </div>
             </div>
@@ -474,7 +487,14 @@ export function NegotiationDialog({
                     className={styles.submitOfferBtn}
                     disabled={isBusy || !offerPrice}
                   >
-                    {isBusy ? 'Submitting...' : 'Propose Price'}
+                    {isBusy ? (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                        <Spinner size="sm" />
+                        <span>Submitting...</span>
+                      </span>
+                    ) : (
+                      'Propose Price'
+                    )}
                   </button>
                 </div>
               </form>

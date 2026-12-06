@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { checkoutCart } from '../api/cart';
 import { formatPrice } from '../api/client';
 import { getOptimizedImageUrl, handleImageError } from '../utils/images';
+import { Spinner } from './Spinner';
 
 export interface CartDrawerProps {
   isOpen: boolean;
@@ -175,7 +176,14 @@ export function CartDrawer({ isOpen, onClose, onOpenAuth }: CartDrawerProps) {
               onClick={handleCheckout}
               disabled={isCheckingOut}
             >
-              {isCheckingOut ? 'Preparing Checkout...' : 'Proceed to Checkout ↗'}
+              {isCheckingOut ? (
+                <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                  <Spinner size="sm" />
+                  <span>Connecting to Razorpay...</span>
+                </span>
+              ) : (
+                'Proceed to Checkout ↗'
+              )}
             </button>
           </div>
         )}

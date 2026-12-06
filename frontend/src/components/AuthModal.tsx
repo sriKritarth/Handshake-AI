@@ -4,6 +4,7 @@ import React, { useState, useEffect, type FormEvent } from 'react';
 import styles from './AuthModal.module.css';
 import { useAuth } from '../context/AuthContext';
 import { PasswordInput } from './PasswordInput';
+import { Spinner } from './Spinner';
 
 export type AuthMode = 'login' | 'signup' | 'forgot' | 'reset';
 
@@ -340,7 +341,12 @@ export function AuthModal({
           )}
 
           <button type="submit" className={styles.submitBtn} disabled={loading}>
-            {loading ? 'Please wait...' : null}
+            {loading ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                <Spinner size="sm" />
+                <span>Please wait...</span>
+              </span>
+            ) : null}
             {!loading && mode === 'login' && 'Sign in'}
             {!loading && mode === 'signup' && 'Create account'}
             {!loading && mode === 'forgot' && 'Send reset link'}

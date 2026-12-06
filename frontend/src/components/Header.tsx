@@ -5,6 +5,7 @@ import Link from 'next/link';
 import styles from './Header.module.css';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { Spinner } from './Spinner';
 
 export interface HeaderProps {
   onOpenCart?: () => void;
@@ -20,8 +21,9 @@ export function Header({
   onSearchFocus,
 }: HeaderProps) {
   const { user, isAuthenticated, logout } = useAuth();
-  const { cartCount } = useCart();
+  const { cartCount, notify } = useCart();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -141,12 +143,27 @@ export function Header({
                         <button
                           type="button"
                           className={styles.signOutBtn}
-                          onClick={() => {
-                            setMenuOpen(false);
-                            logout();
+                          disabled={isLoggingOut}
+                          onClick={async () => {
+                            if (isLoggingOut) return;
+                            setIsLoggingOut(true);
+                            try {
+                              await logout();
+                              setMenuOpen(false);
+                              notify('Signed out.');
+                            } finally {
+                              setIsLoggingOut(false);
+                            }
                           }}
                         >
-                          Sign out
+                          {isLoggingOut ? (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                              <Spinner size="sm" />
+                              <span>Signing out...</span>
+                            </span>
+                          ) : (
+                            'Sign out'
+                          )}
                         </button>
                       </div>
                     ) : (

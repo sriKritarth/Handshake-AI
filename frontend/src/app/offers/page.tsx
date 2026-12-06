@@ -9,6 +9,7 @@ import { Footer } from '../../components/Footer';
 import { CartDrawer } from '../../components/CartDrawer';
 import { AuthModal, type AuthMode } from '../../components/AuthModal';
 import { NegotiationDialog } from '../../components/NegotiationDialog';
+import { Spinner } from '../../components/Spinner';
 import { fetchBuyerNegotiationHistory, type SessionSummary } from '../../api/negotiation';
 import { formatPrice } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
@@ -168,6 +169,7 @@ function OffersContent() {
 
               {isLoading ? (
                 <div className={styles.stateBox}>
+                  <Spinner size="md" />
                   <p>Loading your offers...</p>
                 </div>
               ) : sessions.length === 0 ? (
@@ -239,9 +241,14 @@ function OffersContent() {
                                 window.location.href = item.checkout_url!;
                               }}
                             >
-                              {redirectingSessionId === item.session_id
-                                ? 'Connecting to Razorpay...'
-                                : 'Pay Now ↗'}
+                              {redirectingSessionId === item.session_id ? (
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                                  <Spinner size="sm" />
+                                  <span>Connecting to Razorpay...</span>
+                                </span>
+                              ) : (
+                                'Pay Now ↗'
+                              )}
                             </button>
                           ) : statusUpper === 'IN_PROGRESS' ? (
                             <button

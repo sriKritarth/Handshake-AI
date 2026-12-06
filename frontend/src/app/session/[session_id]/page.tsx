@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { hydrateSessionDetails, type SessionDetail } from '../../../api/negotiation';
 import { formatPrice } from '../../../api/client';
+import { Spinner } from '../../../components/Spinner';
 
 export default function SessionOrderStatusPage() {
   const params = useParams<{ session_id: string }>();
@@ -68,9 +69,12 @@ export default function SessionOrderStatusPage() {
         }}
       >
         {loading ? (
-          <p style={{ textAlign: 'center', color: '#6b7280', fontSize: '0.95rem' }}>
-            Loading order details...
-          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', padding: '16px 0' }}>
+            <Spinner size="md" />
+            <p style={{ textAlign: 'center', color: '#6b7280', fontSize: '0.95rem' }}>
+              Loading order details...
+            </p>
+          </div>
         ) : error && !isPaidRedirect ? (
           <div style={{ textAlign: 'center' }}>
             <h1 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '8px', color: '#111827' }}>
