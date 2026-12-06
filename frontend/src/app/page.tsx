@@ -18,7 +18,7 @@ import type { CatalogSku } from '../api/schemas';
 function HomeContent() {
   const searchParams = useSearchParams();
   const { isAuthenticated } = useAuth();
-  const { notify, toastMessage } = useCart();
+  const { notify } = useCart();
 
   const [selectedProduct, setSelectedProduct] = useState<CatalogSku | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -187,13 +187,6 @@ function HomeContent() {
         initialMode={authModalMode}
         onClose={() => setAuthModalOpen(false)}
       />
-
-      {/* Transient Action Feedback Toast */}
-      {toastMessage && (
-        <div className="toast" role="status" aria-live="polite">
-          {toastMessage}
-        </div>
-      )}
     </div>
   );
 }

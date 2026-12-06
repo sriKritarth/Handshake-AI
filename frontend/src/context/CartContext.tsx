@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useState, useEffect, useContext, type ReactNode } from 'react';
+import { createContext, useState, useEffect, useContext, useRef, type ReactNode } from 'react';
 import { useAuth } from './AuthContext';
 
 export interface NegotiatedDeal {
@@ -41,6 +41,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState<string[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Load user-scoped cart on mount and whenever auth user changes
   useEffect(() => {
@@ -92,8 +93,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [cart, deals, saved, activeUserKey, loadedKey]);
 
   const notify = (msg: string) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage(null);
+      toastTimerRef.current = null;
+    }, 3200);
   };
 
   const addToCart = (skuCode: string, quantity = 1) => {
@@ -176,8 +183,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
+      {toastMessage && (
+        <div className="toast" role="status" aria-live="polite">
+          {toastMessage}
+        </div>
+      )}
     </CartContext.Provider>
   );
+}
+
+export function useOptionalCart() {
+  return useContext(CartContext);
 }
 
 export function useCart() {

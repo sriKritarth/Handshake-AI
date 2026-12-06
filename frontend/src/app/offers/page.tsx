@@ -34,7 +34,6 @@ function OffersContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
-  const { toastMessage } = useCart();
 
   const rawStatus = (searchParams.get('status') || 'ALL').toUpperCase();
   const activeStatus: OfferTabStatus = VALID_STATUSES.includes(rawStatus as OfferTabStatus)
@@ -329,12 +328,6 @@ function OffersContent() {
         initialMode={authModalMode}
         onClose={() => setAuthModalOpen(false)}
       />
-
-      {toastMessage && (
-        <div className="toast" role="status" aria-live="polite">
-          {toastMessage}
-        </div>
-      )}
     </div>
   );
 }

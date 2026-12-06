@@ -81,24 +81,27 @@ a:focus-visible {
 
 .toast {
   position: fixed;
-  bottom: 24px;
+  top: 84px;
   left: 50%;
   transform: translateX(-50%);
-  background: var(--ink);
-  color: var(--paper);
+  max-width: calc(100vw - 32px);
+  background: var(--paper-card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--green);
   padding: 10px 18px;
-  border-radius: 9999px;
-  font-size: 13px;
+  border-radius: 10px;
+  font-size: 13.5px;
   font-weight: 500;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 12px 32px rgba(36, 43, 36, 0.14);
   z-index: 9999;
-  animation: fadeIn 0.2s ease-out;
+  animation: toastSlideDown 0.2s ease-out;
 }
 
-@keyframes fadeIn {
+@keyframes toastSlideDown {
   from {
     opacity: 0;
-    transform: translate(-50%, 10px);
+    transform: translate(-50%, -10px);
   }
   to {
     opacity: 1;
