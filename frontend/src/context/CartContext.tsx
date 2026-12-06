@@ -180,6 +180,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 }
 
+export function useOptionalCart() {
+  return useContext(CartContext);
+}
+
 export function useCart() {
   const ctx = useContext(CartContext);
   if (!ctx) {
