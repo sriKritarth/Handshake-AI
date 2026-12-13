@@ -1,9 +1,9 @@
 .hero {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 60px;
+  gap: 52px;
   align-items: center;
-  padding: 60px 0 40px;
+  padding: 44px 0 32px;
 }
 
 .eyebrow {
@@ -11,7 +11,7 @@
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 1px;
+  letter-spacing: 1.2px;
   color: var(--green);
   margin-bottom: 12px;
 }
@@ -20,6 +20,7 @@
   font-family: var(--serif);
   font-size: 48px;
   line-height: 1.15;
+  letter-spacing: -0.02em;
   font-weight: 400;
   margin-bottom: 20px;
 }
@@ -30,7 +31,7 @@
 }
 
 .desc {
-  font-size: 16px;
+  font-size: 17px;
   color: var(--muted);
   line-height: 1.6;
   max-width: 460px;

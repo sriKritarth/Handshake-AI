@@ -10,15 +10,15 @@ export function Hero() {
             Why Pay the <em>Listed Price</em>?
           </h1>
           <p className={styles.desc}>
-            Negotiate wholesale prices with AI in real time.
+            Negotiate wholesale deals with AI in real time.
           </p>
 
           <div className={styles.actions}>
             <a href="#collection" className={styles.primaryBtn}>
               Start Negotiating
             </a>
-            <a href="#collection" className={styles.secondaryBtn}>
-              Explore Products
+            <a href="#about" className={styles.secondaryBtn}>
+              How It Works
             </a>
           </div>
         </div>
@@ -77,10 +77,10 @@ export function Hero() {
         </div>
       </section>
 
-      <div className={styles.strip} aria-label="Collection principles">
-        <span><b>01</b> Useful by design</span>
-        <span><b>02</b> Made to last</span>
-        <span><b>03</b> Direct wholesale pricing</span>
+      <div className={styles.strip} aria-label="How negotiation works">
+        <span><b>01</b> Pick any SKU &amp; quantity</span>
+        <span><b>02</b> Bargain up to 5 rounds with AI</span>
+        <span><b>03</b> Lock agreed rate &amp; pay securely</span>
       </div>
     </div>
   );
