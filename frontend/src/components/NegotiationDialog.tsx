@@ -54,23 +54,33 @@ export function NegotiationDialog({
     suggestBestPrice,
     autoNegotiate,
     closeStream,
+    resetSessionState,
     setErrorText,
   } = useNegotiationSession();
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
-  // Hydrate session or reset form on open
+  // Hydrate session and reset local/hook state cleanly for each new deal
   useEffect(() => {
     if (isOpen && sessionId) {
       setBridgeUrl(null);
       setPendingAction(null);
+      setA2aNotice(null);
+      setBuyerMessage('');
+      setQuantity(initialQuantity > 0 ? initialQuantity : 1);
+      setOfferPrice(product?.base_price ? String(Math.round(product.base_price)) : '');
       hydrate(sessionId);
-    } else {
+    } else if (!isOpen) {
       setBridgeUrl(null);
       setPendingAction(null);
-      closeStream();
+      setA2aNotice(null);
+      setBuyerMessage('');
+      setOfferPrice('');
+      setQuantity(1);
+      setIsExpanded(false);
+      resetSessionState();
     }
-  }, [isOpen, sessionId, hydrate, closeStream]);
+  }, [isOpen, sessionId, product?.sku_code, product?.base_price, initialQuantity, hydrate, resetSessionState]);
 
   // Smooth 8-second Confirmation Bridge countdown after deal is accepted
   useEffect(() => {
@@ -90,22 +100,6 @@ export function NegotiationDialog({
       clearTimeout(timer);
     };
   }, [bridgeUrl]);
-
-  // Set initial suggested offer price once when dialog opens or product changes
-  useEffect(() => {
-    if (isOpen && product?.base_price) {
-      const suggestedStart = Math.round(product.base_price * 0.9);
-      setOfferPrice(String(suggestedStart));
-      setBuyerMessage('');
-    }
-  }, [isOpen, product?.sku_code]);
-
-  // Sync initial quantity
-  useEffect(() => {
-    if (initialQuantity > 0) {
-      setQuantity(initialQuantity);
-    }
-  }, [initialQuantity]);
 
   // Auto-scroll chat to bottom
   useEffect(() => {

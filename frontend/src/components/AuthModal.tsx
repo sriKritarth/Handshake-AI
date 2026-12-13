@@ -28,7 +28,6 @@ export function AuthModal({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [role, setRole] = useState<'buyer' | 'merchant'>('buyer');
   const [token, setToken] = useState(initialToken);
   const [newPassword, setNewPassword] = useState('');
 
@@ -103,7 +102,7 @@ export function AuthModal({
           email_id: email.trim(),
           password,
           confirm_password: confirmPassword,
-          role,
+          role: 'buyer',
         });
         cartCtx?.notify('Account created, welcome to Handshake AI!');
         handleClose();
@@ -191,7 +190,7 @@ export function AuthModal({
         </h2>
         <p className={styles.subtitle}>
           {mode === 'login' && 'Sign in to access your negotiated offers and saved cart.'}
-          {mode === 'signup' && 'Join Handshake AI as a wholesale buyer or supplier.'}
+          {mode === 'signup' && 'Join Handshake AI as a wholesale buyer.'}
           {mode === 'forgot' && 'Enter your email address to receive a password reset link.'}
           {mode === 'reset' && 'Enter the reset code sent to your email and your new password.'}
         </p>
@@ -210,46 +209,32 @@ export function AuthModal({
 
         <form onSubmit={handleSubmit} className={styles.form} autoComplete="off">
           {mode === 'signup' && (
-            <>
-              <div className={styles.fieldRow}>
-                <div className={styles.fieldGroup}>
-                  <label className={styles.label}>First name</label>
-                  <input
-                    type="text"
-                    className={styles.input}
-                    required
-                    value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
-                    placeholder="Rahul"
-                    autoComplete="off"
-                  />
-                </div>
-                <div className={styles.fieldGroup}>
-                  <label className={styles.label}>Last name</label>
-                  <input
-                    type="text"
-                    className={styles.input}
-                    required
-                    value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
-                    placeholder="Verma"
-                    autoComplete="off"
-                  />
-                </div>
-              </div>
-
+            <div className={styles.fieldRow}>
               <div className={styles.fieldGroup}>
-                <label className={styles.label}>Account type</label>
-                <select
-                  className={styles.roleSelect}
-                  value={role}
-                  onChange={(e) => setRole(e.target.value as any)}
-                >
-                  <option value="buyer">Wholesale buyer (Retailer or business)</option>
-                  <option value="merchant">Supplier (Merchant or brand)</option>
-                </select>
+                <label className={styles.label}>First name</label>
+                <input
+                  type="text"
+                  className={styles.input}
+                  required
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  placeholder="Rahul"
+                  autoComplete="off"
+                />
               </div>
-            </>
+              <div className={styles.fieldGroup}>
+                <label className={styles.label}>Last name</label>
+                <input
+                  type="text"
+                  className={styles.input}
+                  required
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  placeholder="Verma"
+                  autoComplete="off"
+                />
+              </div>
+            </div>
           )}
 
           {(mode === 'login' || mode === 'signup' || mode === 'forgot') && (

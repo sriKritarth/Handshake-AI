@@ -167,9 +167,16 @@ function OffersContent() {
               {errorMsg && <div className={styles.errorBox}>{errorMsg}</div>}
 
               {isLoading ? (
-                <div className={styles.stateBox}>
-                  <Spinner size="md" />
-                  <p>Loading your offers...</p>
+                <div className={styles.list} aria-label="Loading offers">
+                  {[1, 2, 3].map((n) => (
+                    <div key={n} className={styles.skeletonCard} aria-hidden="true">
+                      <div className={styles.skeletonCol}>
+                        <div className={styles.skeletonBar} style={{ width: '48%', height: '18px' }} />
+                        <div className={styles.skeletonBar} style={{ width: '32%' }} />
+                      </div>
+                      <div className={styles.skeletonBar} style={{ width: '110px', height: '34px' }} />
+                    </div>
+                  ))}
                 </div>
               ) : sessions.length === 0 ? (
                 <div className={styles.stateBox}>

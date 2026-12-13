@@ -302,6 +302,11 @@
   background: var(--green-hover);
 }
 
+.offerBtn:active,
+.detailsBtn:active {
+  transform: scale(0.97);
+}
+
 .detailsBtn {
   background: transparent;
   color: var(--ink);
@@ -347,7 +352,9 @@
 
 .skeletonLine {
   height: 14px;
-  background: #edece4;
+  background: linear-gradient(90deg, #edece4 25%, #f4f3ed 50%, #edece4 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
   border-radius: 4px;
 }
 

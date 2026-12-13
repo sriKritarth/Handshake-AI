@@ -164,6 +164,8 @@ function HomeContent() {
         onClose={() => {
           setNegotiationDialogOpen(false);
           setNegotiationSessionId(null);
+          setNegotiationProduct(null);
+          setNegotiationQuantity(1);
         }}
         onOpenAuth={() => {
           setAuthModalMode('login');

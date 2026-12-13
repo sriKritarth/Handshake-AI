@@ -152,6 +152,17 @@ export function useNegotiationSession(initialSessionId: string | null = null) {
     [closeStream, appendMessage, session?.quantity]
   );
 
+  const resetSessionState = useCallback(() => {
+    closeStream();
+    setSessionId(null);
+    setSession(null);
+    setTranscript([]);
+    setCurrentQuote(null);
+    setErrorText(null);
+    setStatus('IN_PROGRESS');
+    setCheckoutUrl(null);
+  }, [closeStream]);
+
   /**
    * Task 3: Hydrate session details on open or resume
    */
@@ -159,6 +170,10 @@ export function useNegotiationSession(initialSessionId: string | null = null) {
     async (targetSessionId: string) => {
       setIsBusy(true);
       setErrorText(null);
+      setTranscript([]);
+      setCurrentQuote(null);
+      setCheckoutUrl(null);
+      setStatus('IN_PROGRESS');
 
       try {
         const detail = await hydrateSessionDetails(targetSessionId);
@@ -553,6 +568,7 @@ export function useNegotiationSession(initialSessionId: string | null = null) {
     suggestBestPrice,
     autoNegotiate,
     closeStream,
+    resetSessionState,
     setErrorText,
   };
 }

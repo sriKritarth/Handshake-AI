@@ -4,87 +4,184 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Settlement Checkout | Handshake AI</title>
+  <title>Checkout · Handshake AI</title>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <style>
+    :root {
+      --paper: #f7f6f2;
+      --paper-card: #ffffff;
+      --ink: #242b24;
+      --muted: #6c7365;
+      --line: #dcded4;
+      --green: #344b36;
+      --green-hover: #273929;
+      --accent-soft: #edece4;
+      --serif: Georgia, Cambria, 'Times New Roman', serif;
+      --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      font-family: var(--sans);
     }
 
     body {
-      background: #0b0c10;
-      color: #e2e8f0;
+      background: var(--paper);
+      color: var(--ink);
       min-height: 100vh;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
       padding: 24px;
+      position: relative;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Subtle dimmed Handshake AI storefront backdrop */
+    .storefront-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.32;
+      filter: blur(2.5px);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .backdrop-utility {
+      background: var(--accent-soft);
+      border-bottom: 1px solid var(--line);
+      font-size: 11px;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-align: center;
+      padding: 6px 12px;
+    }
+
+    .backdrop-header {
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 18px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .backdrop-grid {
+      max-width: 1200px;
+      width: 100%;
+      margin: 36px auto;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+    }
+
+    .backdrop-card {
+      background: var(--paper-card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      height: 240px;
     }
 
     .checkout-card {
-      background: #16181f;
-      border: 1px solid #232733;
-      border-radius: 16px;
+      position: relative;
+      z-index: 10;
+      background: var(--paper-card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
       max-width: 480px;
       width: 100%;
-      padding: 32px;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+      padding: 28px 30px;
+      box-shadow: 0 20px 50px rgba(36, 43, 36, 0.14);
     }
 
     .brand-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 24px;
+      margin-bottom: 22px;
       padding-bottom: 16px;
-      border-bottom: 1px solid #232733;
+      border-bottom: 1px solid var(--line);
     }
 
     .brand-title {
-      font-size: 1.25rem;
-      font-weight: 700;
-      color: #f8fafc;
       display: flex;
       align-items: center;
       gap: 8px;
+      font-family: var(--serif);
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.4px;
+    }
+
+    .brand-mark {
+      display: inline-grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      background: var(--green);
+      color: var(--paper);
+      border-radius: 6px;
+      font-size: 15px;
+      font-weight: 700;
+      font-family: var(--serif);
+    }
+
+    .brand-title small {
+      font-family: var(--sans);
+      font-size: 10px;
+      background: var(--accent-soft);
+      color: var(--green);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
     }
 
     .status-badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: rgba(16, 185, 129, 0.15);
-      color: #10b981;
-      font-size: 0.75rem;
-      font-weight: 600;
+      background: #ecfdf5;
+      color: #065f46;
+      font-size: 0.72rem;
+      font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       padding: 4px 10px;
       border-radius: 9999px;
-      border: 1px solid rgba(16, 185, 129, 0.3);
+      border: 1px solid #a7f3d0;
     }
 
     .order-summary {
-      background: #1a1e29;
-      border-radius: 12px;
-      padding: 20px;
-      margin-bottom: 24px;
-      border: 1px solid #272d3b;
+      background: #fafaf7;
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin-bottom: 22px;
+      border: 1px solid var(--line);
     }
 
     .item-title {
-      font-size: 1.15rem;
+      font-family: var(--serif);
+      font-size: 1.2rem;
       font-weight: 600;
-      color: #f1f5f9;
+      color: var(--ink);
       margin-bottom: 4px;
     }
 
     .item-subtitle {
-      font-size: 0.85rem;
-      color: #94a3b8;
+      font-size: 0.84rem;
+      color: var(--muted);
       margin-bottom: 16px;
     }
 
@@ -92,53 +189,61 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.875rem;
-      color: #94a3b8;
+      font-size: 0.88rem;
+      color: var(--muted);
       margin-bottom: 10px;
+    }
+
+    .detail-row strong {
+      color: var(--ink);
     }
 
     .detail-row.total {
       margin-top: 14px;
       padding-top: 14px;
-      border-top: 1px solid #272d3b;
-      font-size: 1.1rem;
+      border-top: 1px solid var(--line);
+      font-size: 1.05rem;
       font-weight: 700;
-      color: #f8fafc;
+      color: var(--ink);
+      margin-bottom: 0;
     }
 
     .total-amount {
-      color: #10b981;
+      color: var(--green);
       font-size: 1.35rem;
+      font-weight: 700;
     }
 
     .btn-pay {
       width: 100%;
-      background: #2563eb;
-      color: #ffffff;
-      border: none;
-      border-radius: 10px;
-      padding: 14px 20px;
-      font-size: 1rem;
+      background: var(--green);
+      color: var(--paper);
+      border: 1px solid var(--green);
+      border-radius: 8px;
+      padding: 13px 20px;
+      font-size: 0.96rem;
       font-weight: 600;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
-      transition: all 0.2s ease;
-      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+      transition: background 0.15s ease, transform 0.1s ease;
     }
 
     .btn-pay:hover {
-      background: #1d4ed8;
-      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.45);
+      background: var(--green-hover);
+    }
+
+    .btn-pay:active {
+      transform: scale(0.99);
     }
 
     .footer-note {
       text-align: center;
-      margin-top: 18px;
-      font-size: 0.75rem;
-      color: #64748b;
+      margin-top: 16px;
+      font-size: 0.78rem;
+      color: var(--muted);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -148,62 +253,76 @@
     .paid-card {
       display: none;
       text-align: center;
-      padding: 12px 0;
+      padding: 8px 0;
     }
 
     .paid-icon {
-      width: 56px;
-      height: 56px;
+      width: 52px;
+      height: 52px;
       border-radius: 50%;
-      background: rgba(16, 185, 129, 0.15);
-      color: #10b981;
-      display: flex;
+      background: #dcfce7;
+      color: #166534;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      margin: 0 auto 16px;
-      font-size: 1.8rem;
-      border: 1px solid rgba(16, 185, 129, 0.3);
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin-bottom: 12px;
     }
 
     .paid-title {
-      font-size: 1.25rem;
-      font-weight: 700;
-      color: #f8fafc;
-      margin-bottom: 6px;
+      font-family: var(--serif);
+      font-size: 1.3rem;
+      color: var(--ink);
+      margin-bottom: 4px;
     }
 
     .paid-subtitle {
-      font-size: 0.875rem;
-      color: #94a3b8;
-      margin-bottom: 20px;
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin-bottom: 18px;
     }
 
     .paid-details {
-      background: #1a1e29;
-      border: 1px solid #272d3b;
+      background: #fafaf7;
+      border: 1px solid var(--line);
       border-radius: 10px;
       padding: 16px;
-      font-size: 0.85rem;
+      margin-bottom: 14px;
       text-align: left;
-      margin-bottom: 16px;
     }
 
-    code {
-      background: rgba(255, 255, 255, 0.08);
+    .paid-details code {
+      font-size: 0.78rem;
+      background: var(--accent-soft);
       padding: 2px 6px;
       border-radius: 4px;
-      font-family: monospace;
-      color: #cbd5e1;
+      color: var(--ink);
     }
   </style>
 </head>
 
 <body>
+  <div class="storefront-backdrop" aria-hidden="true">
+    <div class="backdrop-utility">Curated wholesale goods · Direct supplier pricing</div>
+    <div class="backdrop-header">
+      <div class="brand-title">
+        <span class="brand-mark">h</span>
+        <span>handshake<small>AI</small></span>
+      </div>
+    </div>
+    <div class="backdrop-grid">
+      <div class="backdrop-card"></div>
+      <div class="backdrop-card"></div>
+      <div class="backdrop-card"></div>
+    </div>
+  </div>
+
   <div class="checkout-card">
     <div class="brand-header">
       <div class="brand-title">
-        <span>🤝</span>
-        <span>Handshake AI</span>
+        <span class="brand-mark" aria-hidden="true">h</span>
+        <span>handshake<small>AI</small></span>
       </div>
       <div class="status-badge">
         <span>●</span>
@@ -215,14 +334,14 @@
     <div id="checkout-view">
       <div class="order-summary">
         <div class="item-title">{{ product_name }}</div>
-        <div class="item-subtitle">SKU: {{ sku_code }} • Autonomous Negotiation Finalized</div>
+        <div class="item-subtitle">Verified Wholesale Order · Agreed Terms</div>
         <div class="detail-row">
           <span>Quantity</span>
           <span><strong>{{ quantity }}</strong> units</span>
         </div>
         <div class="detail-row">
           <span>Agreed Unit Price</span>
-          <span>₹{{ unit_price }}</span>
+          <span><strong>₹{{ unit_price }}</strong></span>
         </div>
         <div class="detail-row">
           <span>Taxes & Processing</span>
@@ -235,7 +354,7 @@
       </div>
 
       <button id="pay-btn" class="btn-pay">
-        <span>Pay ₹{{ amount }} with Razorpay</span>
+        <span>Pay ₹{{ amount }} with Razorpay ↗</span>
       </button>
 
       <div class="footer-note">
@@ -247,17 +366,15 @@
     <!-- Payment Completed State -->
     <div id="payment-success" class="paid-card">
       <div class="paid-icon">✓</div>
-      <h2 class="paid-title">Payment Completed</h2>
-      <p class="paid-subtitle">Deal successfully settled via Razorpay</p>
+      <h2 class="paid-title">Order Confirmed</h2>
+      <p class="paid-subtitle">Redirecting you back to your order summary...</p>
       <div class="paid-details">
-        <div class="detail-row"><span>Status:</span> <strong style="color: #10b981;">PAID / SETTLED</strong></div>
-        <div class="detail-row"><span>Product:</span> <span>{{ product_name }}</span></div>
-        <div class="detail-row"><span>Quantity:</span> <span>{{ quantity }} units</span></div>
-        <div class="detail-row"><span>Total Settled:</span> <strong style="color: #10b981;">₹{{ amount }}</strong></div>
-        <div class="detail-row"><span>Payment ID:</span> <code id="payment-id-val"></code></div>
-        <div class="detail-row"><span>Session ID:</span> <code>{{ session_id }}</code></div>
+        <div class="detail-row"><span>Status</span> <strong style="color: #166534;">PAID</strong></div>
+        <div class="detail-row"><span>Product</span> <strong>{{ product_name }}</strong></div>
+        <div class="detail-row"><span>Quantity</span> <strong>{{ quantity }} units</strong></div>
+        <div class="detail-row"><span>Total Paid</span> <strong style="color: #166534;">₹{{ amount }}</strong></div>
+        <div class="detail-row"><span>Payment ID</span> <code id="payment-id-val"></code></div>
       </div>
-      <p style="font-size: 0.8rem; color: #64748b;">Cryptographic audit log has been updated for this session.</p>
     </div>
   </div>
 
@@ -271,14 +388,13 @@
       description: "{{ product_name }} ({{ quantity }} units)",
       notes: {
         session_id: "{{ session_id }}"
-        
       },
       handler: async function (response) {
         document.getElementById("checkout-view").style.display = "none";
         document.getElementById("payment-success").style.display = "block";
         document.getElementById("payment-id-val").innerText = response.razorpay_payment_id;
         try {
-          const res = await fetch("/api/v1/checkout/{{ session_id }}/verify", {
+          await fetch("/api/v1/checkout/{{ session_id }}/verify", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -287,15 +403,11 @@
               razorpay_signature: response.razorpay_signature
             })
           });
-
         } catch (e) {
           console.error("Verify call failed:", e);
         }
-        // When done, simply redirect back to the session room
-        // console.log("PAYMENT SUCCESSFULL" , response);
         const frontendURL = "{{ frontend_url }}";
-        let val = Date.now() + Math.random();
-        val = Math.round(val);
+        const val = Math.round(Date.now() + Math.random());
         window.location.href = `${frontendURL}/session/{{ session_id }}?paid=${val}`;
       },
       prefill: {
@@ -303,7 +415,14 @@
         email: "buyer@example.com"
       },
       theme: {
-        color: "#2563eb"
+        color: "#344b36",
+        backdrop_color: "#f7f6f2"
+      },
+      modal: {
+        confirm_close: true,
+        ondismiss: function () {
+          document.getElementById("pay-btn").innerHTML = "<span>Resume Payment ₹{{ amount }} ↗</span>";
+        }
       }
     };
 
@@ -312,6 +431,13 @@
       e.preventDefault();
       rzp.open();
     };
+
+    // Open Razorpay checkout automatically over the dimmed Handshake AI backdrop
+    window.addEventListener("DOMContentLoaded", function () {
+      setTimeout(function () {
+        rzp.open();
+      }, 400);
+    });
   </script>
 </body>
 

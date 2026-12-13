@@ -294,3 +294,38 @@
     text-align: left;
   }
 }
+
+.skeletonCard {
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.skeletonCol {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+
+.skeletonBar {
+  height: 14px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #edece4 25%, #f5f4ef 50%, #edece4 75%);
+  background-size: 200% 100%;
+  animation: offerShimmer 1.4s infinite;
+}
+
+@keyframes offerShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
