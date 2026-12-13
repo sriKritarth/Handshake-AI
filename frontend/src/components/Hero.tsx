@@ -5,20 +5,20 @@ export function Hero() {
     <div className="wrap">
       <section className={styles.hero} aria-labelledby="hero-title">
         <div>
-          <span className={styles.eyebrow}>Direct Wholesale Marketplace</span>
+          <span className={styles.eyebrow}>AI-Powered Wholesale Marketplace</span>
           <h1 id="hero-title" className={styles.title}>
-            Wholesale pricing, <em>direct</em> from suppliers.
+            Why Pay the <em>Listed Price</em>?
           </h1>
           <p className={styles.desc}>
-            Verified B2B catalog with transparent bulk rates and fast checkout.
+            Negotiate wholesale prices with AI in real time.
           </p>
 
           <div className={styles.actions}>
             <a href="#collection" className={styles.primaryBtn}>
-              Explore collection
+              Start Negotiating
             </a>
-            <a href="#about" className={styles.secondaryBtn}>
-              Wholesale terms
+            <a href="#collection" className={styles.secondaryBtn}>
+              Explore Products
             </a>
           </div>
         </div>

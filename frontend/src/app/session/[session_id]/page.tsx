@@ -15,6 +15,7 @@ export default function SessionOrderStatusPage() {
 
   const [order, setOrder] = useState<SessionDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -24,27 +25,46 @@ export default function SessionOrderStatusPage() {
     }
 
     let active = true;
-    hydrateSessionDetails(sessionId)
-      .then((data) => {
-        if (active) setOrder(data);
-      })
-      .catch((err: any) => {
-        if (active) setError(err?.message || 'Unable to load order details.');
-      })
-      .finally(() => {
+    let pollTimer: ReturnType<typeof setTimeout> | null = null;
+    let attempts = 0;
+
+    const loadSession = async () => {
+      try {
+        const data = await hydrateSessionDetails(sessionId);
+        if (!active) return;
+        setOrder(data);
+
+        const currentStatus = String(data?.status || '').toUpperCase();
+        if (isPaidRedirect && currentStatus === 'AGREED' && attempts < 3) {
+          attempts += 1;
+          setVerifyingPayment(true);
+          pollTimer = setTimeout(loadSession, 2000);
+        } else {
+          setVerifyingPayment(false);
+        }
+      } catch (err: any) {
+        if (active) {
+          setVerifyingPayment(false);
+          setError(err?.message || 'Unable to load order details.');
+        }
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    };
+
+    loadSession();
 
     return () => {
       active = false;
+      if (pollTimer) clearTimeout(pollTimer);
     };
-  }, [sessionId]);
+  }, [sessionId, isPaidRedirect]);
 
   const unitPrice = order?.final_agreed_price ?? order?.latest_seller_price ?? order?.base_price ?? 0;
   const qty = order?.quantity || 1;
   const totalAmount = unitPrice * qty;
-  const statusUpper = String(order?.status || (isPaidRedirect ? 'PAID' : 'IN_PROGRESS')).toUpperCase();
-  const isOrderPlaced = statusUpper === 'PAID' || isPaidRedirect;
+  const statusUpper = String(order?.status || 'IN_PROGRESS').toUpperCase();
+  const isOrderPlaced = statusUpper === 'PAID';
 
   return (
     <main
@@ -75,7 +95,7 @@ export default function SessionOrderStatusPage() {
               Loading order details...
             </p>
           </div>
-        ) : error && !isPaidRedirect ? (
+        ) : error ? (
           <div style={{ textAlign: 'center' }}>
             <h1 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '8px', color: '#111827' }}>
               Order Details Unavailable
@@ -118,11 +138,17 @@ export default function SessionOrderStatusPage() {
                 {isOrderPlaced ? '✓' : '•'}
               </div>
               <h1 style={{ fontSize: '1.35rem', fontWeight: 700, color: '#111827', marginBottom: '4px' }}>
-                {isOrderPlaced ? 'Order Placed' : 'Order Summary'}
+                {isOrderPlaced
+                  ? 'Order Placed'
+                  : verifyingPayment
+                  ? 'Verifying Payment...'
+                  : 'Order Summary'}
               </h1>
               <p style={{ color: '#6b7280', fontSize: '0.88rem' }}>
                 {isOrderPlaced
                   ? 'Your wholesale payment has been confirmed.'
+                  : verifyingPayment
+                  ? 'Confirming payment status with the server...'
                   : 'Review your current negotiation status below.'}
               </p>
             </div>
