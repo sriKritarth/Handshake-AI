@@ -1,11 +1,21 @@
 'use client';
 
-import { useState, useMemo, type RefObject } from 'react';
+import { useState, useMemo, useRef, useEffect, type RefObject } from 'react';
 import styles from './CatalogSection.module.css';
 import { useCatalog } from '../hooks/useCatalog';
 import { formatPrice } from '../api/client';
 import { getOptimizedImageUrl, handleImageError } from '../utils/images';
 import type { CatalogSku } from '../api/schemas';
+
+const SORT_OPTIONS: Array<{
+  value: 'featured' | 'price-asc' | 'price-desc' | 'name-asc';
+  label: string;
+}> = [
+  { value: 'featured', label: 'Featured items' },
+  { value: 'price-asc', label: 'Price: Low to high' },
+  { value: 'price-desc', label: 'Price: High to low' },
+  { value: 'name-asc', label: 'Alphabetical: A to Z' },
+];
 
 export interface CatalogSectionProps {
   searchInputRef?: RefObject<HTMLInputElement | null>;
@@ -23,6 +33,28 @@ export function CatalogSection({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'name-asc'>('featured');
+  const [sortMenuOpen, setSortMenuOpen] = useState(false);
+  const sortDropdownRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!sortMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (sortDropdownRef.current && !sortDropdownRef.current.contains(e.target as Node)) {
+        setSortMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSortMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [sortMenuOpen]);
+
+  const activeSortLabel = SORT_OPTIONS.find((opt) => opt.value === sortBy)?.label || 'Featured items';
 
   // Derive unique categories from live catalog data
   const categories = useMemo(() => {
@@ -96,17 +128,49 @@ export function CatalogSection({
               />
             </div>
 
-            <select
-              className={styles.sortSelect}
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              aria-label="Sort products"
-            >
-              <option value="featured">Featured items</option>
-              <option value="price-asc">Price: Low to high</option>
-              <option value="price-desc">Price: High to low</option>
-              <option value="name-asc">Alphabetical: A to Z</option>
-            </select>
+            <div className={styles.sortDropdown} ref={sortDropdownRef}>
+              <button
+                type="button"
+                className={`${styles.sortTrigger} ${sortMenuOpen ? styles.sortTriggerOpen : ''}`}
+                onClick={() => setSortMenuOpen((prev) => !prev)}
+                aria-label="Sort products"
+                aria-haspopup="listbox"
+                aria-expanded={sortMenuOpen}
+              >
+                <span>{activeSortLabel}</span>
+                <svg
+                  className={`${styles.sortChevron} ${sortMenuOpen ? styles.sortChevronOpen : ''}`}
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+
+              {sortMenuOpen && (
+                <div className={styles.sortMenu} role="listbox" aria-label="Sort options">
+                  {SORT_OPTIONS.map((opt) => {
+                    const isSelected = sortBy === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        className={`${styles.sortOption} ${isSelected ? styles.sortOptionActive : ''}`}
+                        onClick={() => {
+                          setSortBy(opt.value);
+                          setSortMenuOpen(false);
+                        }}
+                      >
+                        <span>{opt.label}</span>
+                        {isSelected && <span aria-hidden="true">✓</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

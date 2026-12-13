@@ -79,14 +79,101 @@
   pointer-events: none;
 }
 
-.sortSelect {
+.sortDropdown {
+  position: relative;
+  min-width: 196px;
+}
+
+.sortTrigger {
+  width: 100%;
   padding: 10px 14px;
   font-size: 14px;
+  font-weight: 500;
   background: var(--paper-card);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   color: var(--ink);
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.sortTrigger:hover,
+.sortTriggerOpen {
+  border-color: var(--green);
+}
+
+.sortChevron {
+  width: 15px;
+  height: 15px;
+  stroke: var(--muted);
+  stroke-width: 2;
+  fill: none;
+  transition: transform 0.16s ease;
+  flex-shrink: 0;
+}
+
+.sortChevronOpen {
+  transform: rotate(180deg);
+  stroke: var(--green);
+}
+
+.sortMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 100%;
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 14px 32px rgba(36, 43, 36, 0.12);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 40;
+  animation: sortDropIn 0.15s ease-out;
+}
+
+.sortOption {
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.sortOption:hover {
+  background: var(--accent-soft);
+}
+
+.sortOptionActive {
+  background: var(--accent-soft);
+  color: var(--green);
+  font-weight: 600;
+}
+
+@keyframes sortDropIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .categories {
