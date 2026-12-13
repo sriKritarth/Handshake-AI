@@ -41,6 +41,15 @@ exports.sign_up = async (req, res) => {
       });
     }
 
+    // 3. Email format validation
+    const emailValidation = validate_email(email_id);
+    if (!emailValidation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid email format",
+      });
+    }
+
     const email = email_id.trim().toLowerCase();
 
     // 2. Confirm password check
@@ -51,7 +60,7 @@ exports.sign_up = async (req, res) => {
       });
     }
 
-    // 3. Password strength and complexity validation
+    // 4. Password strength and complexity validation
     const passwordValidation = validate_password(password);
     if (!passwordValidation.success) {
       return res.status(400).json({
@@ -60,15 +69,7 @@ exports.sign_up = async (req, res) => {
       });
     }
 
-    // 4. Email format validation
-    const emailValidation = validate_email(email);
-    if (!emailValidation.success) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid email format",
-      });
-    }
-
+    
     // 5. Role normalization & validation
     if (typeof role !== "string" || role.length === 0) {
       return res.status(400).json({
